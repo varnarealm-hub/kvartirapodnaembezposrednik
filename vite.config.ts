@@ -23,6 +23,12 @@ const preview: Plugin = {
     .replace('</title>', '</title>\n<meta name="claude:search" content="Преглед на Вход Б, сайт за квартири под наем без посредник в България, с измислени обяви. Човек търси с думи, звъни на домофона на собственика, чат, огледи, пуска обява, прави договор и афиш. Шарена фасада на блок със светнали прозорци, розово, патладжан и жълто. Може да се гледа като наемател, собственик или домоуправител.">'),
 }
 
+/** Трите реда за Readdy в src/index.css не значат нищо за нас */
+const bezTailwind: Plugin = {
+  name: 'bez-tailwind', enforce: 'pre',
+  transform: (code, id) => (/\/src\/index\.css(\?|$)/.test(id) ? { code: code.replace(/@tailwind[^;]*;/g, ''), map: null } : undefined),
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   const demo = mode === 'demo'
@@ -30,7 +36,7 @@ export default defineConfig(({ mode }) => {
   const base = (process.env.BASE_PATH || env.VITE_BASE || '/').replace(/\/*$/, '/')
   return {
     define: { __BASE_PATH__: JSON.stringify(base.replace(/\/$/, '') || '/') },
-    plugins: [react(), ...(demo ? [demoFonts, preview] : [])],
+    plugins: [bezTailwind, react(), ...(demo ? [demoFonts, preview] : [])],
     base: demo ? './' : base,
     build: { outDir: demo ? 'dist-demo' : 'dist', target: 'es2022', assetsInlineLimit: 0, cssCodeSplit: false, chunkSizeWarningLimit: 900 },
     publicDir: demo ? false : 'public',

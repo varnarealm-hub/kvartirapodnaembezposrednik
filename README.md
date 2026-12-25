@@ -56,7 +56,7 @@ npm run publish:site
 
 ### Readdy
 
-Сайтът се отваря и в Readdy: **Pull from GitHub** прави нова версия от `main`. Readdy търси три неща и не бива да се местят: `src/router/config.tsx` със страниците, `src/router/index.ts` и `basename={__BASE_PATH__}` в `src/App.tsx`. Сървърът му чете адресите направо от `config.tsx`, затова те се пишат изцяло, без съкращения като `:a?`. Ако средата подава пътя на сайта в `BASE_PATH`, `vite.config.ts` го взима оттам.
+Сайтът се отваря и в Readdy: **Pull from GitHub** прави нова версия от `main`. Readdy търси пет неща и не бива да се местят: `src/router/config.tsx` със страниците, `navigatePromise` в `src/router/index.ts`, `basename={__BASE_PATH__}` в `src/App.tsx`, `src/main.tsx` и трите реда `@tailwind` в `src/index.css`. На тяхно място то слага чуждо нулиране на стиловете, затова нашите стилове влизат след този файл, от `src/main.tsx`. Тестовете пазят и петте. Сървърът му чете адресите направо от `config.tsx`, затова те се пишат изцяло, без съкращения като `:a?`. Ако средата подава пътя на сайта в `BASE_PATH`, `vite.config.ts` го взима оттам.
 
 Readdy не пуска последната стъпка на `npm run build`. Затова готовите страници, `robots.txt` и `sitemap.xml` стоят в `public`, а `public/pusk.js` намира в тях последния билд. Само обявите нямат готова страница там: Google ги чете през приложението, а при споделяне картинката е обща. Когато сайтът се прави с `npm run publish:site`, всяка обява получава своя страница и снимка.
 

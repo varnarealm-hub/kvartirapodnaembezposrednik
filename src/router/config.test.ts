@@ -34,6 +34,24 @@ describe('адресите на страниците', () => {
   })
 })
 
+describe('каквото Readdy търси', () => {
+  const read = (p: string) => readFileSync(p, 'utf8')
+  it('навигацията, пътят и трите реда са си на мястото', () => {
+    expect(read('src/router/index.ts')).toContain('export const navigatePromise')
+    expect(read('src/App.tsx')).toContain('<BrowserRouter basename={__BASE_PATH__}>')
+    const css = read('src/index.css')
+    for (const l of ['base', 'components', 'utilities']) expect(css).toContain(`@tailwind ${l};`)
+  })
+  it('нашите стилове влизат след неговите', () => {
+    expect(read('src/index.css')).not.toMatch(/^@import/m)
+    const main = read('src/main.tsx')
+    for (const f of ['fonts', 'tokens', 'base', 'app', 'pages']) expect(main.indexOf(`./styles/${f}.css`)).toBeGreaterThan(main.indexOf("import './index.css'"))
+    // а ако все пак дойдат след нашите, „body“ отпред пази заглавията и връзките
+    const base = read('src/styles/base.css')
+    for (const t of ['h1', 'h2', 'h3', 'a']) expect(base).toMatch(new RegExp(`body ${t}[ ,{]`))
+  })
+})
+
 describe('готовите страници', () => {
   it('картата за Google има всички градове, статии и документи и само познати адреси', () => {
     expect(map.every((u) => u.startsWith(SITE_URL))).toBe(true)

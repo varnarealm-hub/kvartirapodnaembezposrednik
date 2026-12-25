@@ -1,4 +1,10 @@
 import './index.css'
+// Редът има значение: шрифтовете, стойностите, основата, отделните части
+import './styles/fonts.css'
+import './styles/tokens.css'
+import './styles/base.css'
+import './styles/app.css'
+import './styles/pages.css'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import App from './App'
 import { remember } from './lib/typed'

@@ -1,6 +1,5 @@
-/* Стиловете на сайта. Редът има значение: стойностите, основата, отделните части. */
-@import './styles/fonts.css';
-@import './styles/tokens.css';
-@import './styles/base.css';
-@import './styles/app.css';
-@import './styles/pages.css';
+/* Readdy иска тези три реда и слага на тяхно място свое нулиране на стиловете. Сайтът не го ползва.
+   Нашите стилове са в src/styles и влизат СЛЕД този файл, от src/main.tsx. Върнат ли се тук с @import, заглавията се свиват. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
