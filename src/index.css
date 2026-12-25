@@ -1,0 +1,4 @@
+/* Основен стилов вход. Сайтът има свои стилове в src/styles/. */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
