@@ -1,0 +1,32 @@
+{
+  "id": "./",
+  "name": "Вход Б: квартири без посредник",
+  "short_name": "Вход Б",
+  "description": "Квартири под наем направо от хазяина, без посредник и без комисион.",
+  "lang": "bg",
+  "dir": "ltr",
+  "start_url": "./?ot=ikona",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#fba9b8",
+  "theme_color": "#fba9b8",
+  "categories": ["lifestyle", "utilities"],
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512" },
+    { "src": "icon-maskable-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Търси квартира", "short_name": "Търси", "url": "./tarsi", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Домофон", "short_name": "Домофон", "url": "./domofon", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Пусни обява", "short_name": "Пусни", "url": "./pusni", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ],
+  "screenshots": [
+    { "src": "snimki/telefon-nachalo.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Начало" },
+    { "src": "snimki/telefon-obyava.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Обява" },
+    { "src": "snimki/telefon-kvartali.png", "sizes": "780x1688", "type": "image/png", "form_factor": "narrow", "label": "Квартали" },
+    { "src": "snimki/kompyutar.png", "sizes": "1280x800", "type": "image/png", "form_factor": "wide", "label": "На компютър" }
+  ]
+}

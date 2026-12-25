@@ -1,0 +1,101 @@
+import { useState, type CSSProperties } from 'react'
+import { Link } from 'react-router'
+import { api } from '../api'
+import type { Card, Listing } from '../api/types'
+import { FLAGS } from '../data/dict'
+import { ago, daysBetween, pl } from '../lib/format'
+import { useApp, useLoad } from '../state'
+import { Face, Field, Sheet, Switch, buzz } from '../ui/bits'
+import { CardForm } from '../ui/CardForm'
+import { Icon } from '../ui/icons'
+import { ListingRow } from '../ui/ListingCard'
+import { NeedMe } from './Domofon'
+import { Loading } from './Misc'
+import { SlotEditor } from './Publish'
+
+const STATE: Record<string, [string, string]> = { draft: ['Чернова', 'white'], active: ['Свети', 'lamp'], paused: ['Заспала', ''], rented: ['Отдадена', ''] }
+
+export function MePage() {
+  const { me, ready, toast, oops, refresh, tick } = useApp()
+  const card = useLoad(async (): Promise<Card> => (me ? api.card() : {}), [me?.id])
+  const mine = useLoad(() => (me ? api.mine() : Promise.resolve([])), [me?.id, tick.rings])
+  const [name, setName] = useState('')
+  const [bye, setBye] = useState(false)
+  const [pass, setPass] = useState(() => api.recovering())
+  const [sound, setSound] = useState(() => { try { return localStorage.getItem('vhodb-zvuk') !== 'off' } catch { return true } })
+  if (!ready) return <div className="wrap band"><Loading /></div>
+  if (!me) return <NeedMe title="Влез във входа" />
+  const download = async () => {
+    try {
+      const text = JSON.stringify(await api.exportMe(), null, 2)
+      if (window.self !== window.top) { await navigator.clipboard.writeText(text); return toast('Копирахме данните ти.') }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = 'moite-danni-vhod-b.json'; a.click(); URL.revokeObjectURL(a.href)
+    } catch (e) { oops(e) }
+  }
+  return (
+    <section className="band"><div className="wrap mepage">
+      <div className="stack" style={{ '--g': '44px' } as CSSProperties}>
+        <header className="row me-head"><Face person={me} size={76} /><div className="grow"><h1 className="h2">{me.name}</h1><p className="soft">{me.email}{me.owner_checked_at ? '. Проверен собственик' : ''}</p></div><button type="button" className="btn quiet sm" onClick={() => void api.signOut().then(() => refresh('session'))}><Icon name="out" />Излез</button></header>
+
+        {pass && <NewPassword onDone={() => setPass(false)} />}
+
+        <section className="stack"><div className="row between"><h2 className="h3">Моите обяви</h2><Link className="btn sm" to="/pusni"><Icon name="plus" />Нова</Link></div>
+          {mine.loading && !mine.data ? <Loading /> : mine.data?.length ? <ul className="stack">{mine.data.map((l) => <Mine key={l.id} l={l} reload={mine.reload} />)}</ul> : <p className="soft">Още нямаш обяви. Пускането е безплатно, на шест кратки стъпки.</p>}</section>
+
+        <section className="stack"><h2 className="h3">Проверен собственик</h2>
+          {me.owner_checked_at ? <p>Показа документ и табелката ти е на всяка обява. Можеш да имаш до 10 активни.</p> : <Proof />}</section>
+
+        <section className="stack"><h2 className="h3">Настройки</h2>
+          <form className="row" onSubmit={(e) => { e.preventDefault(); if (name.trim().length < 2) return; api.saveName(name.trim()).then(() => { toast('Запазено.'); setName(''); refresh('session') }, oops) }}><label className="vh" htmlFor="me-name">Малко име</label><input id="me-name" className="in grow" value={name} maxLength={40} placeholder={`Име: ${me.name}`} onChange={(e) => setName(e.target.value)} /><button className="btn quiet" disabled={name.trim().length < 2}>Смени</button></form>
+          <Switch checked={sound} onChange={(v) => { setSound(v); try { localStorage.setItem('vhodb-zvuk', v ? 'on' : 'off') } catch { /* без памет */ } if (v) buzz('ring') }}><b>Звук на звънеца</b></Switch>
+          <div className="row">{api.mode === 'live' && !pass && <button type="button" className="btn quiet sm" onClick={() => { setPass(true); scrollTo({ top: 0 }) }}>Смени паролата</button>}<button type="button" className="btn quiet sm" onClick={() => void download()}>Свали данните ми</button><button type="button" className="btn quiet sm" onClick={() => setBye(true)}>Изтрий профила</button></div></section>
+      </div>
+      <aside className="me-card"><h2 className="h3">Кой е?</h2><p className="soft">Това чува хазяинът, когато звъннеш. Колкото по-ясно е, толкова по-често отварят.</p>{card.data && <CardForm key={me.id} value={card.data} onSave={(c) => api.saveCard(c).then(() => { card.set(c); toast('Визитката е запазена.') }, oops)} />}</aside>
+      {bye && <Sheet title="Изтриване на профила" onClose={() => setBye(false)} foot={<div className="row"><button type="button" className="btn quiet" onClick={() => setBye(false)}>Остани</button><button type="button" className="btn brick grow" onClick={() => api.deleteMe().then(() => { setBye(false); refresh('session'); toast('Профилът е изтрит.') }, oops)}>Изтрий завинаги</button></div>}><p>Изчезват профилът, визитката, обявите, снимките и разговорите ти. Връщане няма.</p></Sheet>}
+    </div></section>
+  )
+}
+
+function NewPassword({ onDone }: { onDone: () => void }) {
+  const { oops, toast } = useApp()
+  const [v, setV] = useState('')
+  const [err, setErr] = useState('')
+  const save = () => { if (v.length < 8) return setErr('Паролата трябва да е поне 8 знака.'); api.setPassword(v).then(() => { toast('Новата парола е запазена.'); onDone() }, oops) }
+  return <form className="note stack" onSubmit={(e) => { e.preventDefault(); save() }} noValidate><Field id="new-pass" label="Нова парола" hint="Поне 8 знака." error={err}><input id="new-pass" className="in" type="password" autoComplete="new-password" value={v} onChange={(e) => { setV(e.target.value); setErr('') }} /></Field><div className="row"><button className="btn">Запази паролата</button><button type="button" className="btn quiet" onClick={onDone}>Не сега</button></div></form>
+}
+
+function Mine({ l, reload }: { l: Listing; reload: () => void }) {
+  const { oops, toast } = useApp()
+  const [slots, setSlots] = useState(false)
+  const run = (p: Promise<unknown>, text: string) => p.then(() => { toast(text); reload() }, oops)
+  const age = daysBetween(new Date(l.confirmed_at), new Date())
+  const [word, cls] = l.review === 'hold' && l.status === 'active' ? ['На преглед', 'brick'] : l.review === 'blocked' ? ['Спряна', 'brick'] : STATE[l.status]!
+  return (
+    <li className="mine"><ListingRow l={l}><span className={'tag ' + cls}>{word}</span></ListingRow>
+      <p className="small soft">{l.status === 'active' ? <>{pl(l.views, 'поглед', 'погледа')}, {pl(l.saves, 'сърце', 'сърца')}. Потвърдена {ago(l.confirmed_at)}.</> : l.status === 'paused' ? 'Не се вижда. Събуди я, ако още е свободна.' : l.status === 'rented' ? 'Честито! Не се вижда от никого.' : 'Довърши я, за да светне.'}</p>
+      {l.review === 'hold' && l.flags.length > 0 && <p className="small">{l.flags.map((x) => FLAGS[x] ?? x).join('. ')}.</p>}
+      <div className="row">
+        {l.status === 'active' && <button type="button" className={'btn sm' + (age < 7 ? ' quiet' : '')} onClick={() => run(api.confirm(l.id), 'Записано: още е свободна.')}><Icon name="check" />Още е свободна</button>}
+        {l.status === 'paused' && <button type="button" className="btn sm" onClick={() => run(api.publish(l.id), 'Прозорецът пак свети.')}><Icon name="lamp" />Събуди я</button>}
+        {l.status === 'draft' && <Link className="btn sm" to={`/pusni/${l.id}`}>Довърши</Link>}
+        {l.status === 'rented' && <button type="button" className="btn sm quiet" onClick={() => run(api.publish(l.id), 'Прозорецът пак свети.')}>Пусни отново</button>}
+        {l.status !== 'draft' && <Link className="btn sm quiet" to={`/pusni/${l.id}`}><Icon name="pencil" />Промени</Link>}
+        {l.status === 'active' && <><button type="button" className="btn sm quiet" onClick={() => setSlots(true)}><Icon name="calendar" />Огледи</button><Link className="btn sm quiet" to={`/afish/${l.code}`}><Icon name="print" />Афиш</Link><button type="button" className="btn sm quiet" onClick={() => run(api.setStatus(l.id, 'rented'), 'Честито! Казахме на чакащите.')}><Icon name="key" />Отдадох я</button></>}
+        {l.status !== 'active' && <button type="button" className="icon-btn" aria-label="Изтрий обявата" onClick={() => { if (confirmTwice(l.id)) void run(api.remove(l.id), 'Обявата е изтрита.'); else toast('Натисни кофата още веднъж, за да я изтриеш.') }}><Icon name="trash" /></button>}
+      </div>
+      {slots && <Sheet title="Часове за оглед" wide onClose={() => setSlots(false)} foot={<button type="button" className="btn lg wide" onClick={() => setSlots(false)}>Готово</button>}><SlotEditor listingId={l.id} /></Sheet>}
+    </li>
+  )
+}
+let armed = { id: '', at: 0 }
+const confirmTwice = (id: string) => { const ok = armed.id === id && Date.now() - armed.at < 5000; armed = { id: ok ? '' : id, at: Date.now() }; return ok }
+
+function Proof() {
+  const { oops, toast } = useApp()
+  const [sent, setSent] = useState(false)
+  if (sent) return <p className="note lampy">Получихме документа. Преглеждаме го ръчно и веднага след това го трием.</p>
+  return (
+    <div className="stack"><p>Покажи нотариален акт, данъчна оценка или сметка за ток с адреса. <b>Закрий ЕГН-то.</b> Файлът се трие веднага след проверката.</p>
+      <label className="btn quiet" style={{ justifySelf: 'start' }}><input type="file" className="vh" accept="image/*,application/pdf" onChange={(e) => { const f = e.target.files?.[0]; if (f) api.sendProof(f).then(() => { setSent(true); toast('Изпратено.') }, oops) }} /><Icon name="shield" />Изпрати документ</label></div>
+  )
+}

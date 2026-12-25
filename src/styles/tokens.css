@@ -1,0 +1,100 @@
+/* Вход Б: цветове. Денем фасадата е шарена, нощем светят прозорците. */
+:root {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg2: #f4f0f2;
+  --ink: #2b0e22;
+  --ink2: #6b4f62;
+  --rule: rgba(43, 14, 34, 0.14);
+  --roza: #fba9b8;
+  --roza-soft: #fde3e7;
+  --lamp: #ffd62e;
+  --lamp-edge: #dba900;
+  --brick: #f0431e;
+  --brick-ink: #b82b0c;
+  --sky: #bde3f7;
+  --night: #2b0e22;
+  --on-night: #ffeaf0;
+  --field: #f4f0f2;
+  --focus: #1d4ed8;
+
+  --p-roza: #fba9b8;
+  --p-nebe: #8fcbea;
+  --p-limon: #ffe27a;
+  --p-kaisia: #ffb07a;
+  --p-lila: #cdb7ee;
+  --p-shamfastak: #c9db86;
+  --p-beton: #dad6d0;
+  --p-tuhla: #f27a5e;
+
+  --ink-art: #2b0e22;
+  --art-shade: rgba(43, 14, 34, 0.16);
+  --art-recess: rgba(43, 14, 34, 0.22);
+  --art-white: #ffffff;
+  --art-glass: #a9cfe4;
+  --art-glint: rgba(255, 255, 255, 0.5);
+  --art-curtain: rgba(255, 255, 255, 0.82);
+  --art-milk: rgba(236, 246, 250, 0.92);
+  --art-iron: #5b4a57;
+  --art-wood: #a8623d;
+  --art-leaf: #4e8f4c;
+  --art-lit-dark: #c98a00;
+  --art-skin: #f6c6a0;
+  --art-cheek: #f2917f;
+  --art-eye: #ffffff;
+  --art-stocking: #b98a6b;
+  --art-dyed: #8e2a5b;
+  --art-grey: #c9c5cf;
+  --art-ground: #cfc9ce;
+  --art-paper: #ffffff;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #1d0817;
+  --bg2: #2b1024;
+  --ink: #ffeaf0;
+  --ink2: #c9a5b8;
+  --rule: rgba(255, 234, 240, 0.16);
+  --roza: #7c3e57;
+  --roza-soft: #3a1a30;
+  --lamp: #ffd62e;
+  --lamp-edge: #b88a00;
+  --brick: #ff6a47;
+  --brick-ink: #ff8a6d;
+  --sky: #34163f;
+  --night: #12040e;
+  --on-night: #ffeaf0;
+  --field: #35172d;
+  --focus: #ffd62e;
+
+  --p-roza: #7c3e57;
+  --p-nebe: #35506f;
+  --p-limon: #75602f;
+  --p-kaisia: #84492f;
+  --p-lila: #54407a;
+  --p-shamfastak: #4f5b3c;
+  --p-beton: #54414f;
+  --p-tuhla: #7a3227;
+
+  --ink-art: #170611;
+  --art-shade: rgba(10, 2, 8, 0.35);
+  --art-recess: rgba(10, 2, 8, 0.42);
+  --art-white: #8e7690;
+  --art-glass: #33203c;
+  --art-glint: rgba(255, 255, 255, 0.05);
+  --art-curtain: rgba(190, 160, 190, 0.28);
+  --art-milk: #6c5570;
+  --art-iron: #1f0d1b;
+  --art-wood: #5a3432;
+  --art-leaf: #2f5238;
+  --art-lit-dark: #c98a00;
+  --art-skin: #e9b795;
+  --art-cheek: #dd8073;
+  --art-eye: #fff6ea;
+  --art-stocking: #7b5650;
+  --art-dyed: #7a2250;
+  --art-grey: #a79db0;
+  --art-ground: #3d2036;
+  --art-paper: #f6d9e2;
+}
