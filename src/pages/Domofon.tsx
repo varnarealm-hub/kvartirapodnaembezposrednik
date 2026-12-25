@@ -15,8 +15,8 @@ import { Loading, SmallBabi, Trouble } from './Misc'
 const WORD: Record<Ring['status'], string> = { ringing: 'Звъни', open: 'Отворено', declined: 'Не отвориха', cancelled: 'Отказано', expired: 'Без отговор', closed: 'Затворено' }
 const other = (r: Ring, me: string) => (r.owner_id === me ? r.tenant : r.owner)
 
-export function NeedMe({ title }: { title: string }) {
-  return <section className="band"><div className="wrap needme"><SmallBabi /><div className="stack"><h1 className="h2">{title}</h1><AuthForm start="up" /></div></div></section>
+export function NeedMe({ title, note, start = 'up' }: { title: string; note?: string; start?: 'in' | 'up' }) {
+  return <section className="band"><div className="wrap needme"><SmallBabi /><div className="stack"><h1 className="h2">{title}</h1>{note && <p className="note lampy" role="status">{note}</p>}<AuthForm start={start} /></div></div></section>
 }
 
 export function Domofon() {

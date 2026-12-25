@@ -118,6 +118,8 @@ export interface Api {
   resetPassword(email: string): Promise<void>
   /** човекът е дошъл от писмото за забравена парола */
   recovering(): boolean
+  /** Ключът от писмото: потвърждава имейла или отваря смяната на парола */
+  openLetter(token: string, kind: string): Promise<void>
   setPassword(password: string): Promise<void>
   saveName(name: string): Promise<void>
   deleteMe(): Promise<void>
@@ -221,6 +223,7 @@ const TEXT: Record<string, string> = {
   exists: 'Този имейл вече има профил. Влез с него.',
   weak_password: 'Паролата трябва да е поне 8 знака.',
   mail_off: 'Сайтът още не може да праща писма до този имейл.',
+  old_link: 'Този линк вече е ползван или е изтекъл.',
   rate: 'Много опити наведнъж. Изчакай малко и пробвай пак.',
   no_box: 'Кутията за писма още не е закачена. Опитай пак по-късно.',
   bad_letter: 'Провери имейла и напиши поне едно изречение.',

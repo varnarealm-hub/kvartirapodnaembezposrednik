@@ -155,6 +155,7 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; land
     async signOut() { role = 'guest'; emit('session') },
     async resetPassword() { await wait(300) },
     recovering: () => false,
+    async openLetter() { await wait(300) },
     async setPassword() { await wait(300) },
     async saveName(name) { people.get(me())!.name = name; emit('session') },
     async deleteMe() { role = 'guest'; emit('session') },

@@ -1,4 +1,4 @@
-import { createClient, type PostgrestError } from '@supabase/supabase-js'
+import { createClient, type EmailOtpType, type PostgrestError } from '@supabase/supabase-js'
 import { extOf, prepare } from '../lib/photo'
 import { sorted } from '../lib/match'
 import type { Query } from '../lib/parse'
@@ -68,6 +68,11 @@ export function createLive(url: string, key: string): Api {
     async signOut() { await sb.auth.signOut({ scope: 'local' }) },
     async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + import.meta.env.BASE_URL + 'az' }); if (error) fail(error) },
     recovering: () => recovering,
+    async openLetter(token, kind) {
+      const { error } = await sb.auth.verifyOtp({ token_hash: token, type: kind as EmailOtpType })
+      if (error) throw new ApiError(/fetch|network/i.test(error.message) ? 'offline' : 'old_link', error.message)
+      if (kind === 'recovery') recovering = true
+    },
     async setPassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) fail(error); recovering = false },
     async saveName(name) { await ok(sb.from('profiles').update({ name }).eq('id', await uid()).select('id')) },
     async deleteMe() {

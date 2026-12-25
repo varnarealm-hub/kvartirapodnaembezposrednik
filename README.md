@@ -73,8 +73,8 @@ Supabase, регион Франкфурт. Таблиците и правила�
 В таблото на Supabase, Authentication:
 
 - **URL Configuration**: Site URL е адресът на сайта, а в Redirect URLs се добавя `https://адресът/**`.
-- **SMTP Settings**: собствена поща. Без нея Supabase праща писма само до екипа на проекта.
-- **Email Templates**: писмата на Вход Б са в `supabase/templates`.
+- **Hooks, Send Email**: писмата за входа ги праща функцията `pisma` през Resend. Адресът ѝ е `https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/pisma`, а подписът от Hooks стои в Edge Functions, Secrets като `SEND_EMAIL_HOOK_SECRET`. Там е и ключът за Resend, `RESEND_API_KEY`.
+- **Rate Limits**: писмата на час. С включен Hook числото може да се вдигне.
 
 ## Папки
 
@@ -89,6 +89,7 @@ Supabase, регион Франкфурт. Таблиците и правила�
 | `src/lib` | търсене с думи, цени, договор, адреси |
 | `src/seo.ts` | заглавия, описания и картинки за Google и споделяне |
 | `scripts` | готовите страници и качването |
+| `supabase/functions/pisma` | писмата: потвърждение, нова парола. Праща ги Resend |
 | `public` | готови страници, шрифтове, икони, картинки при споделяне, файлът за Google Search Console |
 
 Шрифтове: Sofia Sans, Sofia Sans Extra Condensed и Caveat, всички с лиценз SIL OFL.

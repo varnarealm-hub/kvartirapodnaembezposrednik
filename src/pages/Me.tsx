@@ -1,7 +1,7 @@
-import { useState, type CSSProperties } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useState, type CSSProperties } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
-import type { Card, Listing } from '../api/types'
+import { ApiError, type Card, type Listing } from '../api/types'
 import { FLAGS } from '../data/dict'
 import { ago, daysBetween, pl } from '../lib/format'
 import { useApp, useLoad } from '../state'
@@ -15,6 +15,20 @@ import { SlotEditor } from './Publish'
 
 const STATE: Record<string, [string, string]> = { draft: ['Чернова', 'white'], active: ['Свети', 'lamp'], paused: ['Заспала', ''], rented: ['Отдадена', ''] }
 
+/** Човекът идва от писмото: /az?pismo=…&za=signup. Отваряме с ключа и го махаме от адреса, за да не се разнася. */
+function useLetter(onPass: () => void) {
+  const [params, setParams] = useSearchParams()
+  const { refresh, toast, oops } = useApp()
+  const [state, setState] = useState<'' | 'opening' | 'old'>(params.get('pismo') ? 'opening' : '')
+  useEffect(() => {
+    const token = params.get('pismo'); const kind = params.get('za') ?? 'signup'
+    if (!token) return
+    setParams({}, { replace: true })
+    api.openLetter(token, kind).then(() => { refresh('session'); setState(''); if (kind === 'recovery') onPass(); else toast('Имейлът е потвърден. Вратата е отворена.') }, (e: unknown) => { if (e instanceof ApiError && e.code === 'old_link') return setState('old'); setState(''); oops(e) })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return state
+}
+
 export function MePage() {
   const { me, ready, toast, oops, refresh, tick } = useApp()
   const card = useLoad(async (): Promise<Card> => (me ? api.card() : {}), [me?.id])
@@ -22,9 +36,10 @@ export function MePage() {
   const [name, setName] = useState('')
   const [bye, setBye] = useState(false)
   const [pass, setPass] = useState(() => api.recovering())
+  const letter = useLetter(() => setPass(true))
   const [sound, setSound] = useState(() => { try { return localStorage.getItem('vhodb-zvuk') !== 'off' } catch { return true } })
-  if (!ready) return <div className="wrap band"><Loading /></div>
-  if (!me) return <NeedMe title="Влез във входа" />
+  if (!ready || letter === 'opening') return <div className="wrap band"><Loading /></div>
+  if (!me) return letter === 'old' ? <NeedMe title="Влез във входа" start="in" note="Този линк вече е ползван или е изтекъл. Ако вече си потвърдил имейла си, просто влез. За нова парола натисни „Забравена парола“." /> : <NeedMe title="Влез във входа" />
   const download = async () => {
     try {
       const text = JSON.stringify(await api.exportMe(), null, 2)
