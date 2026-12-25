@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SITE_URL } from '../adres'
-import { CITIES } from '../data/cities'
+import { CITIES, OLD_SLUG } from '../data/cities'
 import { buildExamples } from '../data/examples'
 import { TIPS } from '../data/saveti'
 import { DOCS } from '../lib/docs'
@@ -29,6 +29,8 @@ describe('адресите на страниците', () => {
     const OLD = ['/kvartiri-bez-posrednik', '/saveti', '/saveti/skriti-taksi-i-komisioni', '/saveti/naemodatel-bez-agencia', '/saveti/kvartira-za-studenti', '/saveti/ot-ogled-do-dogovor', '/saveti/kak-da-razpoznam-broker', '/faq', '/kak-raboti', '/kontakti', '/biskvitki', '/dostapnost', '/obshi-usloviya', '/politika-za-poveritelnost', '/pravila-za-sadarzhanie', '/pravna-informaciya']
     const TOWNS = 'bozhurishte devnya varna ruse sevlievo bankya bansko novi-iskar veliko-tarnovo berkovitsa burgas plovdiv targovishte beloslav gabrovo haskovo rakovski pernik shumen smolyan sofia stara-zagora tryavna apriltsi blagoevgrad botevgrad dobrich dolna-mitropolia dragoman dryanovo elena godech kardzhali koprivshtitsa kostinbrod nesebar pleven pomorie pravets razgrad silistra sliven sveti-vlas svilengrad svishtov svoge troyan varshets vidin vratsa yambol'.split(' ').map((t) => `/kvartiri-bez-posrednik/${t}`)
     for (const u of [...OLD, ...TOWNS]) expect(pages, u).toContain(u)
+    expect(known('/tarsene')).toBe(true)
+    for (const [old, now] of Object.entries(OLD_SLUG)) expect(html(`/kvartiri-bez-posrednik/${old}`)).toContain(`url=/kvartiri-bez-posrednik/${now}`)
   })
 })
 

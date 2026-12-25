@@ -2,6 +2,7 @@ import { Suspense, useEffect, type ReactNode } from 'react'
 import { Navigate, Outlet, type RouteObject, useLocation, useParams } from 'react-router'
 import { tipBody } from '../data/saveti'
 import { keep, later } from '../lib/ready'
+import { queryFromPath, queryPath } from '../lib/slug'
 import { Home } from '../pages/Home'
 import { ListingPage } from '../pages/ListingPage'
 import { Loading, Missing } from '../pages/Misc'
@@ -58,6 +59,13 @@ const Root = () => <AppState><Shell><Suspense fallback={<div className="wrap ban
 const Short = () => { const { code } = useParams(); return <Navigate to={`/obyava/${code}`} replace /> }
 /** Старите адреси на градовете водят към новите */
 const OldPlace = () => { const { pathname, search } = useLocation(); return <Navigate to={pathname.replace(/^\/naem/, '/kvartiri-bez-posrednik') + search} replace /> }
+/** Старата търсачка: /tarsene?grad=ruse&kvartal=charodeyka */
+const OldSearch = () => {
+  const p = new URLSearchParams(useLocation().search)
+  const [city, district] = [p.get('grad') ?? '', p.get('kvartal') ?? '']
+  const q = queryFromPath(city, district || undefined) ?? queryFromPath(city)
+  return <Navigate to={q ? queryPath(q) : '/tarsi'} replace />
+}
 /** Страница със свое заглавие, описание и картинка при споделяне */
 const P = ({ h, children }: { h: Head; children: ReactNode }) => { useEffect(() => { applyHead(h) }, [h.path]); return <>{children}</> } // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -66,6 +74,7 @@ const routes: RouteObject[] = [{
   children: [
     { path: '/', element: <P h={homeHead()}><Home /></P> },
     { path: '/tarsi', element: <Search /> },
+    { path: '/tarsene', element: <OldSearch /> },
     { path: '/kvartiri-bez-posrednik', element: <Places /> },
     // отделни адреси, защото Readdy не познава съкратения запис „:a?“ и връща за него 404
     { path: '/kvartiri-bez-posrednik/:city', element: <Search /> },

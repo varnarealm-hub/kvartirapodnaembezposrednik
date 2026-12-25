@@ -233,7 +233,9 @@ export const CITIES: City[] = [
 ]
 
 export const cityByName = (name?: string | null) => CITIES.find((c) => c.name === name)
-export const cityBySlug = (slug?: string | null) => CITIES.find((c) => c.slug === slug)
+/** Адреси от предишния сайт, които Google още помни, макар и сбъркани */
+export const OLD_SLUG: Record<string, string> = { svishov: 'svishtov' }
+export const cityBySlug = (slug?: string | null) => CITIES.find((c) => c.slug === (OLD_SLUG[slug ?? ''] ?? slug))
 /** Първите 12 са големите пазари, останалите се показват по азбучен ред */
 export const BIG = CITIES.slice(0, 12)
 export const REST = CITIES.slice(12).sort((a, b) => a.name.localeCompare(b.name, 'bg'))

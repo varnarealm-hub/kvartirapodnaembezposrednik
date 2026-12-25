@@ -1,7 +1,8 @@
 -- Писма до домоуправителя и обичайни наеми за 26 града.
+-- Може да се пусне и на ръка: Supabase, SQL Editor, постави всичко, Run. Второ пускане не пречи.
 
 -- ───────────────────────── писма ─────────────────────────
-create table public.letters (
+create table if not exists public.letters (
   id uuid primary key default gen_random_uuid(),
   topic text not null check (topic in ('question','listing','broker','mistake','data','press','other')),
   name text not null check (char_length(name) between 2 and 60),
@@ -13,16 +14,18 @@ create table public.letters (
   done_at timestamptz
 );
 comment on table public.letters is 'Писма от страницата „Контакти“. Пише се само през write_letter, чете ги само домоуправителят.';
-create index letters_open on public.letters (created_at desc) where done_at is null;
-create index letters_user on public.letters (user_id);
+create index if not exists letters_open on public.letters (created_at desc) where done_at is null;
+create index if not exists letters_user on public.letters (user_id);
 alter table public.letters enable row level security;
 revoke all on public.letters from anon, authenticated;
 grant select on public.letters to authenticated;
-create policy "писма: чете домоуправителят" on public.letters for select to authenticated using ((select private.is_admin()));
+do $$ begin
+  create policy "писма: чете домоуправителят" on public.letters for select to authenticated using ((select private.is_admin()));
+exception when duplicate_object then null; end $$;
 
 -- Срещу спам: отпечатък от адреса на връзката, различен за всеки ден. Трие се след две денонощия.
-create table private.letter_log (who text not null, at timestamptz not null default now());
-create index letter_log_at on private.letter_log (at);
+create table if not exists private.letter_log (who text not null, at timestamptz not null default now());
+create index if not exists letter_log_at on private.letter_log (at);
 
 create or replace function public.write_letter(p_topic text, p_name text, p_email text, p_body text, p_page text default null) returns void
 language plpgsql security definer set search_path = '' as $$

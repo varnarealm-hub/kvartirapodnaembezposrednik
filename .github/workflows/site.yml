@@ -23,8 +23,8 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
@@ -40,11 +40,11 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: pusnat
         run: git ls-remote --exit-code origin gh-pages > /dev/null && echo "da=1" >> "$GITHUB_OUTPUT" || echo "Сайтът още не е пуснат навън."
       - if: steps.pusnat.outputs.da
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - if: steps.pusnat.outputs.da
         run: npm ci && npm run publish:site

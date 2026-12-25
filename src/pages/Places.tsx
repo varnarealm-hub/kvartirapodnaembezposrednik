@@ -4,7 +4,7 @@ import { find } from '../api/source'
 import type { Listing } from '../api/types'
 import { BIG, CITIES, REST, nearby, type City } from '../data/cities'
 import { NOTES } from '../data/gradove'
-import { RENTS, twoRoom } from '../data/naemi'
+import { CHEAP, RENTS, twoRoom } from '../data/naemi'
 import { TIPS } from '../data/saveti'
 import { eur, pl } from '../lib/format'
 import { cityPath, queryPath } from '../lib/slug'
@@ -57,6 +57,9 @@ export function CityGuide({ city, list }: { city: City; list: Listing[] }) {
   const uni = note?.study?.length ? 'kvartira-za-studenti' : 'ot-ogled-do-dogovor'
   const tips = [...own, ...TIPS.filter((t) => [uni, 'ogled-na-kvartira', 'skriti-taksi-i-komisioni', 'izmami-s-kvartiri'].includes(t.slug))].slice(0, 4)
   const live = list.length
+  const cheap = CHEAP[city.name]
+  // по-евтин съсед: поне половин евро на квадрат разлика и до 60 км, за да има смисъл да пътуваш
+  const cheaper = r && nearby(city, 80).find((x) => x.km <= 60 && RENTS[x.c.name] && RENTS[x.c.name]!.m2 <= r.m2 - 0.5)
   return (
     <div className="cityguide stack" style={{ '--g': 'clamp(36px, 5vw, 64px)' } as CSSProperties}>
       <section className="cg-money">
@@ -71,6 +74,8 @@ export function CityGuide({ city, list }: { city: City; list: Listing[] }) {
         {note && <aside className="brief"><p className="hand">Съседът казва</p><p>{note.tip}</p></aside>}</section>
       <section className="faq-in"><h2>Питат ни за {city.name}</h2><Answers list={[
         [`Има ли квартири от собственик ${inCity}?`, live ? `Да, сега ${live === 1 ? 'свети един прозорец' : `светят ${live} прозореца`}. Всички обяви при нас са от собственици и комисион няма.` : `Щом собственик пусне обява, тя излиза на тази страница. Запази търсенето и ще я видиш първи. Агенции при нас не пускат, затова понякога е тихо, но е истинско.`],
+        ...(r && (cheap || cheaper || r.one) ? [[`Къде са евтините квартири ${inCity}?`, <p key="c">{cheap ? <>По обявите двустаен излиза най-евтино в кварталите {cheap.map(([d, v], i) => <span key={d}>{i ? (i === cheap.length - 1 ? ' и ' : ', ') : ''}<Link to={queryPath({ city: city.name, districts: [d] })}>{d}</Link> (около {eur(v)})</span>)}. {own[0] && <>Всички са в <Link to={`/saveti/${own[0].slug}`}>статията за кварталите</Link>. </>}</> : r.one ? <>Едностаен се дава за около {eur(r.one)}, а стая излиза още по-малко. </> : null}{cheaper && <>Наблизо е по-евтино {cheaper.c.prep} <Link to={cityPath(cheaper.c.slug)}>{cheaper.c.name}</Link>, на {cheaper.km} км: {dec(RENTS[cheaper.c.name]!.m2)} € на квадрат срещу {dec(r.m2)} € тук.</>}</p>] as const] : []),
+        [`Може ли квартира без депозит ${inCity}?`, <p key="d">Може, ако собственикът е съгласен. Законът не го задължава да иска депозит, но обичайно е един наем{two ? `, тук около ${eur(two)} за двустаен` : ''}. Ако нямаш толкова наведнъж, предложи две вноски или по-дълъг срок. Повече има в <Link to="/saveti/depozit-pri-naem">депозит при наем</Link>.</p>],
         [`Къде се прави адресна регистрация ${inCity}?`, <p key="r">Настоящият адрес се заявява в {reg}, в срок 30 дни след преместването. Носиш лична карта, договора за наем и съгласие на собственика. Подробно е в <Link to="/saveti/adresna-registratsia-pod-naem">адресна регистрация под наем</Link>.</p>],
         [`Даваш квартира ${inCity}. Откъде да започнеш?`, <p key="o">{r ? `Сметни цената по площ: около ${dec(r.m2)} € на квадрат е обичайното. ` : ''}Снимай на дневна светлина и <Link to="/pusni">пусни обява</Link>. Безплатна е, а телефонът ти не се вижда, докато не отвориш на човека.</p>],
       ]} /></section>

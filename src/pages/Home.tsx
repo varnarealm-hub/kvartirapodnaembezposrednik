@@ -158,7 +158,7 @@ function Fresh({ list }: { list: Listing[] }) {
           {cities.map(({ c, n }) => <label key={c.slug}><input type="radio" name="fresh" checked={city === c.name} onChange={() => setCity(c.name)} /><span>{c.name} <i className="cnt num">{n}</i></span></label>)}
         </div>
         <div className="cards">{shown.map((l, i) => <ListingCard key={l.id} l={l} eager={i < 4} />)}</div>
-        {m2 && <p className="soft small">Средният наем в града е {String(m2).replace('.', ',')} € на квадрат. {CITY_M2_NOTE}.</p>}
+        {m2 && <p className="soft small">Обичайният наем в града е {String(m2).replace('.', ',')} € на квадрат. {CITY_M2_NOTE}.</p>}
       </div>
     </section>
   )

@@ -26,7 +26,7 @@ const load = (p) => vite.ssrLoadModule(p)
 const tips = await saveti(vite)
 const seo = await load('/src/seo.ts')
 const { draw } = await load('/src/gotovo.tsx')
-const { CITIES, BIG } = await load('/src/data/cities.ts')
+const { CITIES, BIG, OLD_SLUG } = await load('/src/data/cities.ts')
 const { KIND_KEYS } = await load('/src/data/dict.ts')
 const { DOCS } = await load('/src/lib/docs.ts')
 const { PLACE, cityPath, listingUrl } = await load('/src/lib/slug.ts')
@@ -127,6 +127,11 @@ for (const c of CITIES) {
   // квартал и вид получават своя страница, щом има какво да се види в тях
   const combos = [...KIND_KEYS.filter((k) => here.some((l) => l.kind === k)).map((k) => ({ city: c.name, kinds: [k] })), ...c.districts.filter((d) => here.some((l) => l.district === d.name)).map((d) => ({ city: c.name, districts: [d.name] }))]
   for (const q of combos) { const list = here.filter((l) => matches(l, q)); await add(seo.listHead(q, list.length), { lastmod: list[0].confirmed_at.slice(0, 10) }) }
+}
+// сбъркани адреси от предишния сайт: препращат към верния
+for (const [old, now] of Object.entries(OLD_SLUG)) {
+  const to = cityPath(now)
+  await writeFile(join(OUT, `${cityPath(old).slice(1)}.html`), `<!doctype html>\n<html lang="bg">\n<head>\n<meta charset="utf-8">\n<title>Квартири без посредник | Вход Б</title>\n<link rel="canonical" href="${esc(seo.absolute(to))}">\n<meta http-equiv="refresh" content="0; url=${BASE}${to}">\n<link rel="stylesheet" href="${BASE}/stil.css" id="stil">\n</head>\n<body><p><a href="${BASE}${to}">Страницата е тук</a></p></body>\n</html>\n`)
 }
 for (const l of live) {
   const h = seo.listingHead(l); const c = CITIES.find((x) => x.name === l.city)
