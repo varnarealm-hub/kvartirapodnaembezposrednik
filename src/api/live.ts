@@ -22,6 +22,10 @@ export function createLive(url: string, key: string): Api {
   // линкът за нова парола идва с type=recovery; четем го, преди клиентът да изчисти адреса
   let recovering = /[#&?]type=recovery/.test(location.hash + location.search)
   const sb = createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } })
+  // собствените ни действия се виждат веднага, без да чакат вестта от базата
+  const subs = new Set<(t: Topic) => void>()
+  const tell = (...t: Topic[]) => { for (const x of t) subs.forEach((f) => f(x)) }
+  const then = <A extends unknown[], R>(f: (...a: A) => Promise<R>, ...t: Topic[]) => async (...a: A) => { const r = await f(...a); tell(...t); return r }
   const uid = async () => { const { data } = await sb.auth.getSession(); const id = data.session?.user.id; if (!id) throw new ApiError('not_signed_in'); return id }
   const photoUrl = (path: string) => sb.storage.from('photos').getPublicUrl(path).data.publicUrl
   const fix = (l: Listing): Listing => ({ ...l, photos: [...(l.photos ?? [])].sort((a, b) => a.pos - b.pos).map((p) => ({ ...p, url: p.path ? photoUrl(p.path) : undefined })) as Photo[] })
@@ -59,7 +63,7 @@ export function createLive(url: string, key: string): Api {
       if (data.user && data.user.identities?.length === 0) throw new ApiError('exists')
       return { confirm: !data.session }
     },
-    async signOut() { await sb.auth.signOut() },
+    async signOut() { await sb.auth.signOut({ scope: 'local' }) },
     async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + import.meta.env.BASE_URL + 'az' }); if (error) fail(error) },
     recovering: () => recovering,
     async setPassword(password) { const { error } = await sb.auth.updateUser({ password }); if (error) fail(error); recovering = false },
@@ -68,7 +72,7 @@ export function createLive(url: string, key: string): Api {
       const id = await uid()
       const { data: files } = await sb.storage.from('photos').list(id, { limit: 1000 })
       if (files?.length) await sb.storage.from('photos').remove(files.map((f) => `${id}/${f.name}`))
-      await rpc('delete_me'); await sb.auth.signOut()
+      await rpc('delete_me'); await sb.auth.signOut({ scope: 'local' })
     },
     async exportMe() {
       const [p, c, l, r, m, f, s] = await Promise.all(['profiles', 'cards', 'listings', 'rings', 'messages', 'favorites', 'searches'].map(async (t) => { const id = await uid(); const col = { profiles: 'id', cards: 'user_id', listings: 'owner_id', favorites: 'user_id', searches: 'user_id' }[t]; const q = sb.from(t).select('*'); return ok(col ? q.eq(col, id) : q) }))
@@ -132,27 +136,28 @@ export function createLive(url: string, key: string): Api {
       const rows = (await ok(sb.from('rings').select(`*,listing:listings!rings_listing_id_fkey(${LISTING}),tenant:profiles!rings_tenant_id_fkey(${PERSON}),owner:profiles!rings_owner_id_fkey(${PERSON}),messages(body,sender_id,read_at,id)`).order('last_at', { ascending: false }).limit(200))) as unknown as (Ring & { messages: { id: number; body: string; sender_id: string; read_at: string | null }[] })[]
       return rows.filter((r) => r.listing).map(({ messages, ...r }) => { const s = [...messages].sort((a, b) => a.id - b.id); const last = s[s.length - 1]; return { ...r, listing: fix(r.listing), last: last ? { body: last.body, sender_id: last.sender_id } : null, unread: s.filter((m) => m.sender_id !== me && !m.read_at).length } })
     },
-    ring: (p_listing, p_note) => rpc('ring_listing', { p_listing, p_note: p_note ?? null }),
-    answer: (p_ring, p_open, p_text) => rpc('answer_ring', { p_ring, p_open, p_text: p_text ?? null }),
-    leave: (p_ring) => rpc('leave_ring', { p_ring }),
+    ring: then((p_listing: string, p_note?: string) => rpc<string>('ring_listing', { p_listing, p_note: p_note ?? null }), 'rings'),
+    answer: then((p_ring: string, p_open: boolean, p_text?: string) => rpc<void>('answer_ring', { p_ring, p_open, p_text: p_text ?? null }), 'rings', 'notices'),
+    leave: then((p_ring: string) => rpc<void>('leave_ring', { p_ring }), 'rings'),
     contact: (p_ring) => rpc('ring_contact', { p_ring }),
     async messages(id) { return (await ok(sb.from('messages').select('*').eq('ring_id', id).order('id').limit(500))) as Message[] },
     async send(ring_id, body) { const { error } = await sb.from('messages').insert({ ring_id, body: body.trim() }); if (error) fail(error.code === '42501' ? { message: 'not_open' } : error) },
-    markRead: (p_ring) => rpc('mark_read', { p_ring }),
+    markRead: then((p_ring: string) => rpc<void>('mark_read', { p_ring }), 'notices'),
     viewings: () => rpc<Viewing[]>('my_viewings'),
-    bookSlot: (p_slot) => rpc('book_slot', { p_slot }),
-    cancelSlot: (p_slot) => rpc('cancel_slot', { p_slot }),
+    bookSlot: then((p_slot: string) => rpc<void>('book_slot', { p_slot }), 'rings'),
+    cancelSlot: then((p_slot: string) => rpc<void>('cancel_slot', { p_slot }), 'rings'),
 
     async notices() { return (await ok(sb.from('notices').select('*').order('id', { ascending: false }).limit(60))) as Notice[] },
     async readNotices(ids) { if (ids.length) await ok(sb.from('notices').update({ read_at: new Date().toISOString() }).in('id', ids).select('id')) },
     subscribe(cb) {
+      subs.add(cb)
       const on = (t: Topic) => () => cb(t)
       const ch = sb.channel('domofon')
         .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, on('messages'))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'rings' }, on('rings'))
         .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, on('notices')).subscribe()
       const { data } = sb.auth.onAuthStateChange((e) => { if (e !== 'TOKEN_REFRESHED') setTimeout(() => cb('session'), 0) })
-      return () => { data.subscription.unsubscribe(); void sb.removeChannel(ch) }
+      return () => { subs.delete(cb); data.subscription.unsubscribe(); void sb.removeChannel(ch) }
     },
 
     async searches() {

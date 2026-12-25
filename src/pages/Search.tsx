@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api'
-import { find } from '../api/source'
+import { find, realOf } from '../api/source'
 import type { Listing } from '../api/types'
 import { CITIES, PLACES, cityByName } from '../data/cities'
 import { FURNISHED, KINDS, KIND_KEYS, PERKS, PERK_KEYS } from '../data/dict'
@@ -40,6 +40,7 @@ export function Search() {
   const save = () => { const run = async () => { try { await api.saveSearch(queryLabel(q), q); toast('Запазихме го. Новите ще са отбелязани в Любими.') } catch (e) { oops(e) } }; if (needMe('За да пазиш търсене, ти трябва профил.', () => void run())) void run() }
   const list = data ?? []
   const real = list.filter((l) => !l.example).length
+  const shown = realOf(list)
   useEffect(() => { if (base) applyHead(listHead(q, data ? real : undefined)) }, [key, data, real, base]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!base) return <Missing />
   const m2 = q.city ? CITY_M2[q.city] : undefined
@@ -57,7 +58,7 @@ export function Search() {
 
       <div className="wrap search-body">
         <div className="row between search-title">
-          <div><h1 className="h2">{listName(q)}</h1><p className="soft">{loading && !data ? 'Броим прозорците…' : <>{list.length ? `Светят ${pl(list.length, 'прозорец', 'прозореца')}.` : 'Нищо не свети.'}{m2 ? ` Средният наем в града е ${String(m2).replace('.', ',')}\u00a0€ на квадрат.` : ''}</>}</p></div>
+          <div><h1 className="h2">{listName(q)}</h1><p className="soft">{loading && !data ? 'Броим прозорците…' : <>{!list.length ? 'Нищо не свети.' : shown ? `${shown === 1 ? 'Свети' : 'Светят'} ${pl(shown, 'прозорец', 'прозореца')}.` : 'Засега само примерни обяви, докато светне първата истинска.'}{m2 ? ` Средният наем в града е ${String(m2).replace('.', ',')}\u00a0€ на квадрат.` : ''}</>}</p></div>
           <div className="row">
             {city && hasMap(city.name) && <div className="pick two"><label><input type="radio" name="view" checked={view === 'list'} onChange={() => setView('list')} /><span><Icon name="list" />Списък</span></label><label><input type="radio" name="view" checked={view === 'map'} onChange={() => setView('map')} /><span><Icon name="map" />Квартали</span></label></div>}
             <label className="sortpick"><span className="vh">Подреди</span><select value={q.sort ?? 'new'} onChange={(e) => go({ ...q, sort: e.target.value as Query['sort'] })}><option value="new">Най-скоро потвърдени</option><option value="cheap">Най-евтини</option><option value="big">Най-големи</option>{q.near && <option value="near">Най-близо до {q.near}</option>}</select></label>
@@ -68,7 +69,7 @@ export function Search() {
 
         {error ? <Trouble onRetry={reload} /> : loading && !data ? <Loading /> : list.length ? (
           <>
-            {real > 0 && real < list.length && <p className="note">Първите {real} са истински. Останалите са примерни, докато входът се напълни.</p>}
+            {real > 0 && real < list.length && <p className="note">{real === 1 ? 'Първата обява е истинска' : `Първите ${real} обяви са истински`}. Останалите са примерни, докато входът се напълни.</p>}
             <div className="cards">{list.map((l, i) => <ListingCard key={l.id} l={l} q={q} eager={i < 6} />)}</div>
           </>
         ) : <Nothing q={q} go={go} />}

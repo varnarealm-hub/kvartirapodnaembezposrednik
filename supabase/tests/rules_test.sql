@@ -129,12 +129,16 @@ select t.root();
 select t.ok((select operator from public.site) is null, 'данните на сайта пише само домоуправителят');
 
 -- Брокер с чужди снимки
+select t.root(); update public.listing_photos set created_at = now() - interval '2 days' where owner_id = :maria;
 select t.act_as(:zlo);
 insert into public.listings (kind, city, district, about, area, price) values ('two', 'Варна', 'Левски', 'Топ оферта, комисион един наем.', 60, 500) returning id as l2 \gset
 insert into public.listing_photos (listing_id, path, pos, dhash) values (:'l2', :zlo || '/a.webp', 0, 1234567890123456788), (:'l2', :zlo || '/b.webp', 1, 77), (:'l2', :zlo || '/c.webp', 2, 78);
 select public.publish_listing(:'l2') as pub \gset
 select t.ok((:'pub'::jsonb ->> 'review') = 'hold', 'посредник отива на преглед');
 select t.ok((:'pub'::jsonb -> 'flags') ? 'broker_words' and (:'pub'::jsonb -> 'flags') ? 'photo_twin', 'хванати са думите и чуждата снимка');
+select t.act_as(:maria);
+select t.ok((public.publish_listing(:'l1') ->> 'review') = 'ok', 'честният не страда, когато му откраднат снимката');
+select t.act_as(:zlo);
 insert into public.listings (kind, city, district, area, price) values ('three', 'София', 'Лозенец', 90, 200) returning id as l3 \gset
 insert into public.listing_photos (listing_id, path, pos) select :'l3', :zlo || '/' || i || '.webp', i from generate_series(1, 3) i;
 select t.ok((public.publish_listing(:'l3') -> 'flags') ? 'too_cheap', 'цена за стръв отива на преглед');
@@ -202,10 +206,13 @@ select t.ok((select review from public.listings where id = :'l1') = 'ok', 'см�
 update public.listings set about = 'Агенция предлага, комисион 50%' where id = :'l1';
 select t.ok((select review from public.listings where id = :'l1') = 'hold', 'посредник, влязъл с редакция, се хваща');
 select t.root(); update public.listings set review = 'ok', flags = '{}', about = null where id = :'l1';
-insert into public.listing_photos (listing_id, owner_id, path, dhash) values (:'l2', :zlo, 'z/9.webp', 8234567890123456789);
+update public.listings set review = 'hold' where id = :'l2';
+insert into public.listing_photos (listing_id, owner_id, path, dhash, created_at) values (:'l2', :zlo, 'z/9.webp', 8234567890123456789, now() - interval '1 day');
 select t.act_as(:maria);
 insert into public.listing_photos (listing_id, path, pos, dhash) values (:'l1', :maria || '/d.webp', 3, 8234567890123456788);
 select t.ok((select review from public.listings where id = :'l1') = 'hold', 'чужда снимка, качена по-късно, се хваща');
+select t.root(); update public.listings set review = 'blocked' where id = :'l2'; select t.act_as(:maria);
+select t.ok((public.publish_listing(:'l1') ->> 'review') = 'ok', 'снимка от спряна обява не пречи');
 
 -- Право на забравяне
 select t.act_as(:maria); select public.delete_me(); select t.root();

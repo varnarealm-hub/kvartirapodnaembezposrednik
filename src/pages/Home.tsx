@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { find } from '../api/source'
+import { find, realOf } from '../api/source'
 import type { Listing } from '../api/types'
 import { grannies } from '../art/ground'
 import { buildExamples } from '../data/examples'
@@ -49,7 +49,7 @@ function Hero({ list }: { list: Listing[] }) {
           <p className="lead">Без посредник и без комисион. Звъниш, казваш кой си и ти отварят.</p>
           <SearchBox big />
           <ul className="row tryme" aria-label="Примерни търсения">{TRY.map((t) => <li key={t}><Link className="chip" to={`/tarsi?kazano=${encodeURIComponent(t)}`}>{t}</Link></li>)}</ul>
-          <p className="hero-hint"><i className="lampdot" />{list.length ? <>Светят {pl(list.length, 'прозорец', 'прозореца')}. Всеки е свободна квартира, натисни го.</> : 'Светнал прозорец значи свободна квартира.'}</p>
+          <p className="hero-hint"><i className="lampdot" />{!list.length ? 'Светнал прозорец значи свободна квартира.' : realOf(list) ? <>Светят {pl(realOf(list), 'прозорец', 'прозореца')}. Всеки е свободна квартира, натисни го.</> : 'Засега светят примерни обяви. Натисни прозорец и виж как работи.'}</p>
         </div>
         <Facade listings={list} />
       </div>
@@ -136,7 +136,7 @@ function Fresh({ list }: { list: Listing[] }) {
   return (
     <section className="band fresh">
       <div className="wrap stack" style={{ '--g': '28px' } as React.CSSProperties}>
-        <div className="row between"><h2>Току-що светнали</h2><Link className="link" to={queryPath(city ? { city } : {})}>Виж всички</Link></div>
+        <div className="row between"><h2>{realOf(list) || !list.length ? 'Току-що светнали' : 'Така изглеждат обявите'}</h2><Link className="link" to={queryPath(city ? { city } : {})}>Виж всички</Link></div>
         <div className="pick" role="radiogroup" aria-label="Град">
           <label><input type="radio" name="fresh" checked={!city} onChange={() => setCity(null)} /><span>Навсякъде</span></label>
           {cities.map(({ c, n }) => <label key={c.slug}><input type="radio" name="fresh" checked={city === c.name} onChange={() => setCity(c.name)} /><span>{c.name} <i className="cnt num">{n}</i></span></label>)}
