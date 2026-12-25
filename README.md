@@ -35,13 +35,19 @@ npm run publish:site
 
 За собствен домейн: променлива `SITE_URL` в Settings → Secrets and variables → Actions → Variables, и CNAME запис към `<профил>.github.io`. За Cloudflare Pages или Netlify: команда `npm run build`, папка `dist`, променлива `VITE_SITE_URL` с адреса на сайта.
 
+### Readdy
+
+Сайтът се отваря и в Readdy: **Pull from GitHub** прави нова версия от `main`. Readdy търси три неща и не бива да се местят: `src/router/config.tsx` със страниците, `src/router/index.ts` и `basename={__BASE_PATH__}` в `src/App.tsx`. Ако средата подава пътя на сайта в `BASE_PATH`, `vite.config.ts` го взима оттам.
+
+**Push to GitHub** от Readdy пише направо в `main`. Базата на сайта е тази от `src/api/baza.ts`, а не тази, която е закачена в Readdy.
+
 ## Базата
 
 Supabase, регион Франкфурт. Таблиците и правилата са в `supabase/migrations`, проверките им в `supabase/tests`.
 
 - Телефон, визитка и точен адрес не стоят в таблица, която друг може да чете. Дават ги само функции и само след отворено звънене.
 - `private.admin_emails` пази имейлите на домоуправителите. Който влезе с такъв потвърден имейл, получава панела.
-- Ключът в `.env.production` е публичен по замисъл. Данните ги пазят правилата в базата.
+- Адресът и ключът в `src/api/baza.ts` са публични по замисъл. Данните ги пазят правилата в базата.
 
 В таблото на Supabase, Authentication:
 
@@ -55,6 +61,7 @@ Supabase, регион Франкфурт. Таблиците и правила�
 | --- | --- |
 | `src/pages`, `src/ui` | страници и парчета от тях |
 | `src/art` | фасадата, улицата, бабите и стаите, рисувани с код |
+| `src/router` | адресите на страниците |
 | `src/api` | един договор, два двигателя: `live.ts` е Supabase, `demo.ts` е прегледът |
 | `src/lib` | търсене с думи, цени, договор, адреси |
 | `src/seo.ts` | заглавия, описания и картинки за Google и споделяне |

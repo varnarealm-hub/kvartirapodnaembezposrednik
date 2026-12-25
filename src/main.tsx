@@ -1,10 +1,7 @@
-import './index.css'
 import '@fontsource-variable/sofia-sans/index.css'
 import '@fontsource-variable/sofia-sans-extra-condensed/index.css'
 import '@fontsource-variable/caveat/index.css'
-import './styles/tokens.css'
-import './styles/base.css'
-import './styles/app.css'
+import './index.css'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 

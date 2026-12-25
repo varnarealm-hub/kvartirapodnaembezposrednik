@@ -15,9 +15,9 @@ const { CITIES } = await vite.ssrLoadModule('/src/data/cities.ts')
 const { KIND_KEYS } = await vite.ssrLoadModule('/src/data/dict.ts')
 const { listingUrl, queryPath } = await vite.ssrLoadModule('/src/lib/slug.ts')
 const { listingName, eurText } = await vite.ssrLoadModule('/src/lib/prerender.ts')
-const env = vite.config.env
+const { BAZA_URL, BAZA_KEY } = await vite.ssrLoadModule('/src/api/baza.ts')
 const SITE = seo.site()
-const BASE = (env.VITE_BASE || '/').replace(/\/$/, '')
+const BASE = vite.config.base.replace(/\/$/, '')
 
 const template = await readFile(join(OUT, 'index.html'), 'utf8')
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -27,7 +27,7 @@ const first = (h1, lead, links = [], extra = '') => `<main class="wrap band stac
 async function page(head, body) {
   const html = template
     .replace(/<title>[\s\S]*?<\/title>\s*/, '').replace(/<meta name="description"[^>]*>\s*/, '')
-    .replace('<!--meta-->', () => seo.headHtml(head))
+    .replace(/<!--meta-->[\s\S]*?<!--\/meta-->/, () => seo.headHtml(head))
     .replace('<div id="app"></div>', () => `<div id="app">${body}</div>`)
   const file = join(OUT, head.path === '/' ? 'index.html' : `${head.path.slice(1)}.html`)
   await mkdir(dirname(file), { recursive: true })
@@ -37,11 +37,10 @@ async function page(head, body) {
 /* ───── живите обяви ───── */
 let live = []
 try {
-  if (!env.VITE_SUPABASE_URL) throw new Error('няма адрес на базата')
   const q = new URLSearchParams({ select: 'id,code,kind,city,district,title,about,area,floor,floors,price,deposit,furnished,free_from,status,review,created_at,published_at,confirmed_at,photos:listing_photos(path,pos)', status: 'eq.active', review: 'eq.ok', order: 'confirmed_at.desc', limit: '3000' })
-  const r = await fetch(`${env.VITE_SUPABASE_URL}/rest/v1/listings?${q}`, { headers: { apikey: env.VITE_SUPABASE_KEY }, signal: AbortSignal.timeout(20000) })
+  const r = await fetch(`${BAZA_URL}/rest/v1/listings?${q}`, { headers: { apikey: BAZA_KEY }, signal: AbortSignal.timeout(20000) })
   if (!r.ok) throw new Error(`отговор ${r.status}`)
-  live = (await r.json()).map((l) => ({ ...l, photos: l.photos.sort((x, y) => x.pos - y.pos).map((p) => ({ ...p, url: `${env.VITE_SUPABASE_URL}/storage/v1/object/public/photos/${p.path}` })) }))
+  live = (await r.json()).map((l) => ({ ...l, photos: l.photos.sort((x, y) => x.pos - y.pos).map((p) => ({ ...p, url: `${BAZA_URL}/storage/v1/object/public/photos/${p.path}` })) }))
 } catch (e) { console.warn(`Обявите не се заредиха (${e.message}). Правя сайта без тях.`) }
 
 /* ───── страниците ───── */
