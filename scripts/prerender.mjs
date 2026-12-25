@@ -16,7 +16,7 @@ const { KIND_KEYS } = await vite.ssrLoadModule('/src/data/dict.ts')
 const { listingUrl, queryPath } = await vite.ssrLoadModule('/src/lib/slug.ts')
 const { listingName, eurText } = await vite.ssrLoadModule('/src/lib/prerender.ts')
 const { BAZA_URL, BAZA_KEY } = await vite.ssrLoadModule('/src/api/baza.ts')
-const SITE = seo.site()
+const { SITE_URL: SITE } = await vite.ssrLoadModule('/src/adres.ts')
 const BASE = vite.config.base.replace(/\/$/, '')
 
 const template = await readFile(join(OUT, 'index.html'), 'utf8')
@@ -76,10 +76,8 @@ await page(lost, '')
 
 /* ───── за търсачките ───── */
 const today = new Date().toISOString().slice(0, 10)
-if (/^https?:/.test(SITE)) {
-  await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${map.map((m) => `<url><loc>${esc(seo.absolute(m.path === '/' ? '/' : m.path))}</loc><lastmod>${m.lastmod ?? today}</lastmod></url>`).join('\n')}\n</urlset>\n`)
-}
-await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: ${BASE}/domofon\nDisallow: ${BASE}/az\nDisallow: ${BASE}/domoupravitel\n${/^https?:/.test(SITE) ? `\nSitemap: ${SITE}/sitemap.xml\n` : ''}`)
+await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${map.map((m) => `<url><loc>${esc(seo.absolute(m.path === '/' ? '/' : m.path))}</loc><lastmod>${m.lastmod ?? today}</lastmod></url>`).join('\n')}\n</urlset>\n`)
+await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: ${BASE}/domofon\nDisallow: ${BASE}/az\nDisallow: ${BASE}/domoupravitel\n\nSitemap: ${SITE}/sitemap.xml\n`)
 
 // новата версия на сайта изчиства старата от телефона
 const names = (await readdir(join(OUT, 'assets'))).sort().join('|')
@@ -87,4 +85,3 @@ const sw = join(OUT, 'sw.js')
 await writeFile(sw, (await readFile(sw, 'utf8')).replace('__V__', createHash('sha256').update(names).digest('hex').slice(0, 10)))
 await vite.close()
 console.log(`Готови страници: ${map.length} за търсачките, ${live.length} живи обяви.`)
-if (!/^https?:/.test(SITE)) console.log('Няма VITE_SITE_URL, затова пропуснах картата на сайта и пълните адреси на картинките.')

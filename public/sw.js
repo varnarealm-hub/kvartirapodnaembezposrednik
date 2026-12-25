@@ -7,6 +7,6 @@ self.addEventListener('fetch', (e) => {
   const r = e.request
   const u = new URL(r.url)
   if (r.method !== 'GET' || u.origin !== location.origin) return
-  if (r.mode === 'navigate') return e.respondWith(fetch(r).catch(() => caches.match(HOME)))
+  if (r.mode === 'navigate') return e.respondWith(fetch(r).then((x) => { if (x.ok && u.origin + u.pathname === HOME) { const copy = x.clone(); caches.open(V).then((c) => c.put(HOME, copy)) } return x }).catch(() => caches.match(HOME)))
   if (u.pathname.includes('/assets/')) e.respondWith(caches.match(r).then((hit) => hit || fetch(r).then((x) => { if (x.ok) { const copy = x.clone(); caches.open(V).then((c) => c.put(r, copy)) } return x })))
 })

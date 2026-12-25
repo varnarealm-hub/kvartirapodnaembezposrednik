@@ -33,11 +33,13 @@ npm run publish:site
 
 Командата прави сайта и го слага в клона `gh-pages`. Щом той се появи, GitHub показва сайта на `https://<профил>.github.io/<хранилище>/`. Оттам нататък всяка промяна в `main` излиза сама, а на всеки час новите обяви получават своя страница за Google и картинка при споделяне. Изтриеш ли клона, сайтът спира.
 
-За собствен домейн: променлива `SITE_URL` в Settings → Secrets and variables → Actions → Variables, и CNAME запис към `<профил>.github.io`. За Cloudflare Pages или Netlify: команда `npm run build`, папка `dist`, променлива `VITE_SITE_URL` с адреса на сайта.
+За собствен домейн: променлива `SITE_URL` в Settings → Secrets and variables → Actions → Variables, и CNAME запис към `<профил>.github.io`. За Cloudflare Pages или Netlify: команда `npm run build`, папка `dist`. Адресът на сайта е в `src/adres.ts`, а `VITE_SITE_URL` го сменя.
 
 ### Readdy
 
-Сайтът се отваря и в Readdy: **Pull from GitHub** прави нова версия от `main`. Readdy търси три неща и не бива да се местят: `src/router/config.tsx` със страниците, `src/router/index.ts` и `basename={__BASE_PATH__}` в `src/App.tsx`. Ако средата подава пътя на сайта в `BASE_PATH`, `vite.config.ts` го взима оттам.
+Сайтът се отваря и в Readdy: **Pull from GitHub** прави нова версия от `main`. Readdy търси три неща и не бива да се местят: `src/router/config.tsx` със страниците, `src/router/index.ts` и `basename={__BASE_PATH__}` в `src/App.tsx`. Сървърът му чете адресите направо от `config.tsx`, затова те се пишат изцяло, без съкращения като `:a?`. Ако средата подава пътя на сайта в `BASE_PATH`, `vite.config.ts` го взима оттам.
+
+Readdy не пуска последната стъпка на `npm run build`. Затова `public/robots.txt` и `public/sitemap.xml` стоят готови, а картинката при споделяне е една за всички обяви. Когато сайтът се прави с `npm run publish:site`, всяка обява получава своя страница и снимка.
 
 **Push to GitHub** от Readdy пише направо в `main`. Базата на сайта е тази от `src/api/baza.ts`, а не тази, която е закачена в Readdy.
 

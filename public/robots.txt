@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /domofon
+Disallow: /az
+Disallow: /domoupravitel
+
+Sitemap: https://kvartiribezposrednik.com/sitemap.xml

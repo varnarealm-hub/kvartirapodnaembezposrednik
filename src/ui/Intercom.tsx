@@ -18,12 +18,12 @@ export function Intercom({ l }: { l: Listing }) {
   const [busy, setBusy] = useState(false)
   const rings = useLoad(async () => (me ? await api.rings() : []), [me?.id, tick.rings])
   const card = useLoad(async (): Promise<Card> => (me ? await api.card() : {}), [me?.id])
-  const queue = useLoad(() => api.queue(l.id), [l.id, tick.rings])
+  const blocked = l.example && api.mode === 'live'
+  const queue = useLoad(() => (blocked ? Promise.resolve(0) : api.queue(l.id)), [l.id, tick.rings])
   const ring: Ring | undefined = rings.data?.find((r) => r.listing_id === l.id && r.tenant_id === me?.id)
   const own = me?.id === l.owner_id
   const full = (queue.data ?? 0) >= 10
   const name = l.owner.name
-  const blocked = l.example && api.mode === 'live'
 
   const was = useRef(ring?.status)
   useEffect(() => { if (was.current === 'ringing' && ring?.status === 'open') { buzz('open'); toast(`${name} ти отвори.`) } was.current = ring?.status }, [ring?.status, name, toast])

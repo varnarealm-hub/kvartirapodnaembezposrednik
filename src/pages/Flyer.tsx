@@ -1,6 +1,7 @@
 import qrcode from 'qrcode-generator'
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
+import { SITE_URL } from '../adres'
 import { DEMO } from '../api'
 import { one } from '../api/source'
 import type { Listing } from '../api/types'
@@ -13,8 +14,7 @@ import { Icon } from '../ui/icons'
 import { Loading, Missing } from './Misc'
 
 /** Краткият адрес, който се чете от листче на вратата. В прегледа истински адрес няма, затова връща null. */
-const HOME = (import.meta.env.VITE_SITE_URL || (DEMO ? '' : location.origin + import.meta.env.BASE_URL)).replace(/\/$/, '')
-export const shortUrl = (code: string) => (HOME ? `${HOME}/o/${code}` : null)
+export const shortUrl = (code: string) => (DEMO ? null : `${SITE_URL}/o/${code}`)
 qrcode.stringToBytes = (s) => [...new TextEncoder().encode(s)]
 
 export function Qr({ text, size, level = 'M' }: { text: string; size?: number; level?: 'L' | 'M' }) {

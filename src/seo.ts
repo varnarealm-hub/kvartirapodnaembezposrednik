@@ -2,6 +2,7 @@ import type { Listing } from './api/types'
 import { cityByName } from './data/cities'
 import { FURNISHED, KINDS } from './data/dict'
 import { CITY_M2 } from './lib/cost'
+import { SITE_URL } from './adres'
 import { eur, floorText, freeFrom, num, pl } from './lib/format'
 import type { Query } from './lib/parse'
 import { listingUrl, queryPath } from './lib/slug'
@@ -12,9 +13,7 @@ export type Head = { path: string; title: string; description: string; image: st
 export const BRAND = 'Вход Б'
 const end = (s: string) => `${s} | ${BRAND}`
 const og = (name: string) => `/og/${name}.png`
-/** Адресът на сайта без наклонена черта накрая */
-export const site = () => (import.meta.env.VITE_SITE_URL || (typeof location === 'undefined' ? '' : location.origin + import.meta.env.BASE_URL)).replace(/\/$/, '')
-export const absolute = (p: string) => (/^https?:/.test(p) ? p : site() + p)
+export const absolute = (p: string) => (/^https?:/.test(p) ? p : SITE_URL + p)
 
 const crumbs = (...c: [string, string][]) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: c.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: absolute(path) })) })
 

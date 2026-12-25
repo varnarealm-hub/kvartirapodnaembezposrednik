@@ -36,7 +36,10 @@ const routes: RouteObject[] = [{
   children: [
     { path: '/', element: <P h={homeHead()}><Home /></P> },
     { path: '/tarsi', element: <Search /> },
-    { path: '/naem/:city/:a?/:b?', element: <Search /> },
+    // три отделни адреса, защото Readdy не познава съкратения запис „:a?“ и връща за тях 404
+    { path: '/naem/:city', element: <Search /> },
+    { path: '/naem/:city/:a', element: <Search /> },
+    { path: '/naem/:city/:a/:b', element: <Search /> },
     { path: '/obyava/:slug', element: <ListingPage /> },
     { path: '/o/:code', element: <Short /> },
     { path: '/pusni', element: <P h={staticHead('/pusni')}><Publish /></P> },
@@ -50,6 +53,7 @@ const routes: RouteObject[] = [{
     { path: '/domoupravitel', element: <P h={staticHead('/domoupravitel')}><Admin /></P> },
     { path: '/usloviya', element: <P h={staticHead('/usloviya')}><Terms /></P> },
     { path: '/poveritelnost', element: <P h={staticHead('/poveritelnost')}><Privacy /></P> },
+    { path: '/index.html', element: <Navigate to="/" replace /> },
     { path: '*', element: <P h={staticHead('*')}><Missing /></P> },
   ],
 }]
