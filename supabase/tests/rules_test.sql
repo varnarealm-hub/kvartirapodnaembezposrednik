@@ -241,7 +241,7 @@ select t.ok((select count(*) from public.city_rates) = 26, 'обичайните
 
 -- Вести по имейл
 \set petar '''00000000-0000-4000-8000-000000000010'''
-select t.root(); delete from public.notices;
+select t.root(); delete from public.notices; update public.letters set acked_at = now() - interval '2 days';
 select t.act_as(:ivan);
 insert into public.searches (label, query) values ('Варна, двустаен', '{"city":"Варна","kinds":["two"],"max":2000}'), ('Варна до 40', '{"city":"Варна","max":40}'), ('Наблизо', '{"near":"ТУ Варна"}');
 select t.act_as(:petar);
@@ -313,6 +313,77 @@ select t.ok(public.mail_batch(:'k') @> '[{"kind":"ring"}]', 'ако мястот
 select t.ok(jsonb_array_length(public.mail_batch(:'k')) = 0, 'над дневната мярка нищо не тръгва');
 delete from net.calls; select private.mail_ping(); select t.ok(not exists (select 1 from net.calls), 'и пощальонът не се разхожда напразно');
 update private.mail_key set per_day = 60; delete from public.notices;
+
+-- Законите: кой стои зад сайта, енергиен сертификат, причини, сигнали без профил
+select t.act_as(:shef); update public.site set operator_phone = '052 123 456', operator_vat = 'BG123' where id;
+select t.act_as(null); select t.ok((select operator_phone from public.site) = '052 123 456', 'телефонът на сайта се вижда от всички');
+select t.act_as(:maria); update public.site set operator_phone = 'мой' where id; select t.root();
+select t.ok((select operator_phone from public.site) = '052 123 456', 'само домоуправителят го сменя');
+select t.act_as(:maria); update public.listings set energy_class = 'C', energy_kwh = 142 where id = :'l1';
+select t.ok((select energy_class || energy_kwh from public.listings where id = :'l1') = 'C142', 'собственикът пише енергийния клас');
+select t.throws(format('update public.listings set energy_class = ''Я'' where id = %L', :'l1'), 'energy_class', 'измислен клас не минава');
+
+select t.root(); delete from public.quiet; delete from public.notices; delete from public.reports; update public.listings set status = 'active', review = 'ok', flags = '{}', confirmed_at = now() where id = :'l1';
+select t.act_as(:maria); update public.listings set about = 'Без чужденци, моля.' where id = :'l1';
+select t.ok((select review from public.listings where id = :'l1') = 'hold' and (select flags from public.listings where id = :'l1') = array['hate_words'], 'отказ заради произход чака човек');
+select t.ok((select body from public.notices where kind = 'held') = 'hate_words', 'и собственикът научава защо');
+update public.listings set about = null where id = :'l1'; select t.ok((public.publish_listing(:'l1') ->> 'review') = 'ok', 'поправи ли се, светва');
+select t.root(); delete from public.notices;
+select t.act_as(:ivan); select public.report_listing(:'l1', 'fake', 'Няма такава квартира.');
+insert into public.quiet (user_id) values (:ivan);
+select t.act_as(:maria); insert into public.quiet (user_id) values (:maria);
+select t.act_as(:shef); select public.admin_review(:'l1', 'blocked', 'Жилището не е истинско. Адресът не съществува.');
+select t.act_as(:maria);
+select t.ok((select body from public.notices where kind = 'review_no') = 'Жилището не е истинско. Адресът не съществува.' and (select review_note from public.listings where id = :'l1') like 'Жилището не е%', 'спряната обява идва с причина');
+select t.act_as(:ivan); select t.ok(exists (select 1 from public.notices where kind = 'report_yes' and listing_id = :'l1'), 'който е подал сигнал, научава решението');
+select t.root(); update public.notices set created_at = now() - interval '1 minute';
+select t.act_as(null); select public.mail_batch(:'k') as pisma \gset
+select t.ok(:'pisma'::jsonb @> '[{"kind":"review_no","stop":null}]' and not :'pisma'::jsonb @> '[{"kind":"report_yes"}]', 'решение за твоя обява стига и ако си спрял вестите');
+select t.act_as(:shef); select public.admin_review(:'l1', 'ok'); select t.root();
+select t.ok((select review_note is null from public.listings where id = :'l1'), 'върнатата обява няма стара причина'); delete from public.notices;
+select t.act_as(:ivan); select public.report_listing(:'l1', 'price'); select t.act_as(:shef); select public.admin_close_report((select id from public.reports where status = 'new'));
+select t.root(); select t.ok(exists (select 1 from public.notices where kind = 'report_no' and user_id = :ivan), 'и когато обявата остава');
+delete from public.notices; select t.act_as(:shef); select public.admin_ban('00000000-0000-4000-8000-000000000012', true, 'Посредник с три профила.');
+select t.root(); update public.notices set created_at = now() - interval '1 minute' where kind = 'banned';
+select t.act_as(null); select t.ok(public.mail_batch(:'k') @> '[{"kind":"banned","body":"Посредник с три профила."}]', 'спреният профил получава причината по пощата');
+
+
+-- има и път назад: върнатият профил светва с обявите, спрени заедно с него
+select t.root(); select owner_id as zlo2 from public.listings where id = :'l2' \gset
+update public.profiles set banned_at = null, ban_note = null where id = :'zlo2'; delete from public.notices;
+update public.listings set status = 'active', review = 'ok', review_note = null, flags = '{}', confirmed_at = now() where id = :'l2';
+insert into public.listings select (jsonb_populate_record(l, jsonb_build_object('id', '00000000-0000-4000-8000-0000000000f2', 'code', 'zz2345', 'review', 'blocked', 'review_note', 'Снимките са чужди.'))).* from public.listings l where l.id = :'l2';
+select t.act_as(:shef); select public.admin_ban(:'zlo2', true, repeat('Причина ', 60));
+select t.ok(exists (select 1 from public.admin_banned() b where b.id = :'zlo2' and b.note like 'Причина%'), 'спрените профили се виждат с причината');
+select t.throws(format('select public.admin_review(%L, %L)', :'l2', 'ok'), 'owner_banned', 'обява на спрян профил не се пуска сама');
+select t.root(); select t.ok((select char_length(body) > 450 from public.notices where kind = 'banned'), 'дългата причина стига цяла');
+select t.act_as(:shef); select public.admin_ban(:'zlo2', false); select t.root();
+select t.ok((select review = 'ok' and review_note is null from public.listings where id = :'l2') and (select review = 'blocked' and review_note = 'Снимките са чужди.' from public.listings where id = '00000000-0000-4000-8000-0000000000f2'), 'връща се само спряното заедно с профила');
+select t.ok(exists (select 1 from public.notices where kind = 'unbanned' and user_id = :'zlo2'), 'и човекът го научава');
+delete from public.notices; select t.act_as(:shef); select public.admin_ban(:'zlo2', false); select t.root(); select t.ok(not exists (select 1 from public.notices), 'незатворен профил няма какво да се връща');
+select t.act_as(:maria); select t.throws('select * from public.admin_banned()', 'not_admin', 'спрените ги вижда само домоуправителят');
+select t.throws('select ban_note from public.profiles', 'permission denied', 'причината за спиране не се чете от другите');
+select t.root(); delete from public.listings where id = '00000000-0000-4000-8000-0000000000f2'; update public.listings set review = 'blocked' where id = :'l2';
+
+select t.root(); delete from private.letter_log; delete from public.letters; delete from public.notices;
+select t.act_as(null); select set_config('request.headers', '{"cf-connecting-ip":"198.51.100.7"}', true);
+select public.write_letter('illegal', 'Деница', 'DENI@example.test', 'Снимките са от моята обява.', '/o/ABC234');
+select public.write_letter('illegal', '', null, 'Сигнал за насилие над дете, без име.', '/o/ABC234');
+select t.throws($q$select public.write_letter('question', '', null, 'Въпрос без имейл за отговор')$q$, 'bad_letter', 'без имейл минава само сигнал');
+select public.mail_batch(:'k') as pisma \gset
+select t.ok(jsonb_array_length(:'pisma'::jsonb) = 1 and :'pisma'::jsonb @> '[{"kind":"ack","to":"deni@example.test","body":"/o/ABC234"}]', 'сигналът се потвърждава по пощата, веднъж');
+select t.ok(jsonb_array_length(public.mail_batch(:'k')) = 0, 'и не се повтаря');
+select public.mail_back(:'k', '{}', array[(:'pisma'::jsonb -> 0 ->> 'letter')::uuid]); select t.ok(jsonb_array_length(public.mail_batch(:'k')) = 1, 'нетръгналото потвърждение се праща пак');
+select public.write_letter('illegal', 'Д', 'deni@example.test', 'Второ писмо от същия човек.', '/o/1') where false; select public.write_letter('broker', 'Дени', 'deni@example.test', 'Второ писмо от същия човек.'); select public.write_letter('broker', 'Дени', 'deni@example.test', 'Трето писмо от същия човек.');
+select t.ok(jsonb_array_length(public.mail_batch(:'k')) + jsonb_array_length(public.mail_batch(:'k')) <= 2, 'един имейл не може да бъде засипан');
+select t.ok(not has_function_privilege('anon', 'public.admin_review(uuid, text, text)', 'execute') and not has_function_privilege('anon', 'public.admin_ban(uuid, boolean, text)', 'execute'), 'новите функции на домоуправителя не са за всеки');
+
+select t.root(); insert into public.rings (listing_id, tenant_id, owner_id, status, last_at, card) values (:'l2', :ivan, :zlo, 'declined', now() - interval '13 months', '{"work":"Стара визитка"}');
+insert into public.notices (user_id, kind, created_at) values (:ivan, 'rented', now() - interval '13 months'), (:ivan, 'rented', now());
+update public.letters set done_at = now() - interval '13 months' where topic = 'broker';
+select private.tidy();
+select t.ok(not exists (select 1 from public.rings where last_at < now() - interval '1 year') and (select count(*) from public.notices where kind = 'rented') = 1 and not exists (select 1 from public.letters where topic = 'broker') and exists (select 1 from public.letters where topic = 'illegal'), 'старото се трие само, новото остава');
+delete from public.quiet; delete from public.notices;
 
 -- Право на забравяне
 select t.act_as(:maria); select public.delete_me(); select t.root();

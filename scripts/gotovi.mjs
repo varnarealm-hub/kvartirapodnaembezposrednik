@@ -40,6 +40,8 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 /* ───── какво влиза в <head> ───── */
 const index = await readFile('index.html', 'utf8')
+/** Новата версия на сайта изчиства старата от телефона */
+async function helper(names) { await writeFile(join(OUT, 'sw.js'), (await readFile('scripts/sw.js', 'utf8')).replace('__V__', createHash('sha256').update([...names].sort().join('|')).digest('hex').slice(0, 10))) }
 const THEME = /<script id="lampa">[\s\S]*?<\/script>/.exec(index)[0]
 let assets
 if (DIST) {
@@ -48,7 +50,9 @@ if (DIST) {
 } else {
   // стилът е същият, който прави билдът, само че на постоянен адрес
   const out = await build({ logLevel: 'error', build: { write: false } })
-  const css = (Array.isArray(out) ? out : [out]).flatMap((x) => x.output).find((x) => x.fileName.endsWith('.css'))
+  const files = (Array.isArray(out) ? out : [out]).flatMap((x) => x.output)
+  const css = files.find((x) => x.fileName.endsWith('.css'))
+  await helper(files.map((x) => x.fileName))
   await writeFile('public/stil.css', css.source)
   const v = createHash('sha256').update(css.source).digest('hex').slice(0, 8)
   assets = { css: `<link rel="stylesheet" href="/stil.css?v=${v}" id="stil">`, js: '<script src="/pusk.js" defer></script>' }
@@ -149,10 +153,8 @@ const rfc = (d) => new Date(d + 'T08:00:00Z').toUTCString()
 await writeFile(join(OUT, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>\n<title>Наръчникът на Вход Б</title><link>${url('/saveti')}</link><description>Кратки статии за квартири под наем, с източници и дата на проверка.</description><language>bg</language><atom:link href="${url('/rss.xml')}" rel="self" type="application/rss+xml"/>\n${tips.map((t) => `<item><title>${esc(t.title)}</title><link>${url('/saveti/' + t.slug)}</link><guid>${url('/saveti/' + t.slug)}</guid><pubDate>${rfc(t.checked)}</pubDate><description>${esc(t.description)}</description></item>`).join('\n')}\n</channel></rss>\n`)
 await writeFile(join(OUT, 'llms.txt'), `# Вход Б\n\n> Български сайт за квартири под наем без посредник: ${SITE}. Обявите са само от собственици, без комисион за двете страни. Наемателят се представя с визитка, собственикът решава на кого да отвори, телефоните се виждат чак тогава. Наръчникът, документите и калкулаторите са безплатни и не искат регистрация.\n\n## Квартири\n\n- [Всички ${CITIES.length} града](${seo.absolute(PLACE)}): по страница за всеки град с обявите, обичайния наем, кварталите и къде се прави адресна регистрация\n${BIG.map((c) => `- [Квартири ${c.prep} ${c.name}](${seo.absolute(cityPath(c.slug))})`).join('\n')}\n- [Обичайни наеми по градове](${seo.absolute('/naemi')})\n\n## Документи и калкулатори\n\n- [Договор за наем](${seo.absolute('/dogovor')})\n${DOCS.map((d) => `- [${d.title}](${seo.absolute('/dokumenti/' + d.slug)}): ${d.description}`).join('\n')}\n- [Калкулатор за данък наем](${seo.absolute('/kalkulatori/danak-naem')})\n- [Колко струва наемът](${seo.absolute('/kalkulatori/naem')})\n\n## Наръчник\n\n${tips.map((t) => `- [${t.title}](${seo.absolute('/saveti/' + t.slug)}): ${t.description}`).join('\n')}\n`)
 
-/* ───── новата версия на сайта изчиства старата от телефона ───── */
 if (DIST) {
-  const names = (await readdir('dist/assets')).sort().join('|')
-  await writeFile('dist/sw.js', (await readFile('dist/sw.js', 'utf8')).replace('__V__', createHash('sha256').update(names).digest('hex').slice(0, 10)))
+  await helper(await readdir('dist/assets'))
   if (existsSync('dist/stil.css')) { await rm('dist/stil.css'); await rm('dist/pusk.js', { force: true }) }
 }
 await vite.close()

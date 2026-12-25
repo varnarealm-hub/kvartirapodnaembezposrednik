@@ -20,7 +20,8 @@ const start = () => {
   hydrateRoot(el, <App />, { onRecoverableError: (e) => console.warn('повторно рисуване:', e) })
   give()
 }
-prepare(path).then(start, start)
+// Не дойде ли някое парче, готовата страница остава както е: чете се и връзките ѝ работят
+prepare(path).then(start, () => { if (el.dataset.put !== path) start() })
 
 if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.VITE_DEMO !== '1')
   addEventListener('load', () => { navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}) })

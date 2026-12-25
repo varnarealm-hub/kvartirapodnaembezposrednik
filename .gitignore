@@ -7,3 +7,4 @@ dist-demo
 .env.local
 .env.*.local
 deno.lock
+*.tsbuildinfo

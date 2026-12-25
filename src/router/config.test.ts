@@ -42,6 +42,13 @@ describe('каквото Readdy търси', () => {
     const css = read('src/index.css')
     for (const l of ['base', 'components', 'utilities']) expect(css).toContain(`@tailwind ${l};`)
   })
+  it('сайтът се прави само от src и public: другите папки Readdy не взима', () => {
+    const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? walk(`${d}/${f.name}`) : [`${d}/${f.name}`]))
+    for (const f of walk('src').filter((x) => /\.tsx?$/.test(x) && !x.includes('.test.'))) {
+      const s = read(f); const depth = f.split('/').length - 2
+      for (const m of s.matchAll(/(?:from|import|glob(?:<[^>]*>)?)\s*\(?\s*['"]([^'"]+)['"]/g)) { const p = m[1]!; expect(p.startsWith('/') && !p.startsWith('/src'), `${f}: ${p}`).toBe(false); expect((p.match(/\.\.\//g) ?? []).length, `${f}: ${p}`).toBeLessThanOrEqual(depth) }
+    }
+  })
   it('нашите стилове влизат след неговите', () => {
     expect(read('src/index.css')).not.toMatch(/^@import/m)
     const main = read('src/main.tsx')

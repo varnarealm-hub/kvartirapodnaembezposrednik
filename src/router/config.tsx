@@ -1,6 +1,6 @@
 import { Suspense, useEffect, type ReactNode } from 'react'
 import { Navigate, Outlet, type RouteObject, useLocation, useParams } from 'react-router'
-import { tipBody } from '../data/saveti'
+import { tipBody, tipBySlug } from '../data/saveti'
 import { keep, later } from '../lib/ready'
 import { queryFromPath, queryPath } from '../lib/slug'
 import { Home } from '../pages/Home'
@@ -52,7 +52,7 @@ const NEED: [RegExp, () => Promise<unknown>][] = [
 ]
 export async function prepare(path: string) {
   const tip = /^\/saveti\/([^/]+)\/?$/.exec(path)?.[1]
-  await Promise.all([...NEED.filter(([re]) => re.test(path)).map(([, f]) => f()), ...(tip ? [keep('tip:' + tip, () => tipBody(tip)).catch(() => {})] : [])])
+  await Promise.all([...NEED.filter(([re]) => re.test(path)).map(([, f]) => f()), ...(tip && tipBySlug(tip) ? [keep('tip:' + tip, () => tipBody(tip))] : [])])
 }
 
 const Root = () => <AppState><Shell><Suspense fallback={<div className="wrap band"><Loading /></div>}><Outlet /></Suspense></Shell></AppState>

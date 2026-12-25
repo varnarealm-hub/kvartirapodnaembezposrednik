@@ -54,13 +54,13 @@ async function news(key: string) {
   if (!r.ok) return json({ error: 'опашката не се отвори' }, 401)
   const list = newsLetters(await r.json() as News[])
   if (!list.length) return json({ sent: 0 })
-  const ids = list.flatMap((x) => x.ids)
+  const ids = list.flatMap((x) => x.ids), acks = list.flatMap((x) => x.acks)
   try {
-    await send('/emails/batch', list.map((x) => mail(x.to, x.letter)), `vesti-${ids[0]}-${ids.length}-${ids.at(-1)}`)
+    await send('/emails/batch', list.map((x) => mail(x.to, x.letter)), `vesti-${ids[0] ?? 0}-${ids.length}-${ids.at(-1) ?? 0}${acks.length ? `-${acks.length}-${acks[0]}` : ''}`)
     return json({ sent: list.length })
   } catch (e) {
     console.error('вести', e instanceof Error ? e.message : e)
-    await db('mail_back', { p_key: key, p_ids: ids })
+    await db('mail_back', { p_key: key, p_ids: ids, ...(acks.length && { p_letters: acks }) })
     return json({ error: 'писмата не тръгнаха' }, 502)
   }
 }

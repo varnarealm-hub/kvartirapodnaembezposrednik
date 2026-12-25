@@ -30,7 +30,8 @@ export function createLive(url: string, key: string): Api {
   const then = <A extends unknown[], R>(f: (...a: A) => Promise<R>, ...t: Topic[]) => async (...a: A) => { const r = await f(...a); tell(...t); return r }
   const uid = async () => { const { data } = await sb.auth.getSession(); const id = data.session?.user.id; if (!id) throw new ApiError('not_signed_in'); return id }
   const photoUrl = (path: string) => sb.storage.from('photos').getPublicUrl(path).data.publicUrl
-  const fix = (l: Listing): Listing => ({ ...l, photos: [...(l.photos ?? [])].sort((a, b) => a.pos - b.pos).map((p) => ({ ...p, url: p.path ? photoUrl(p.path) : undefined })) as Photo[] })
+  let energy = false
+  const fix = (l: Listing): Listing => (energy ||= 'energy_class' in l, { ...l, photos: [...(l.photos ?? [])].sort((a, b) => a.pos - b.pos).map((p) => ({ ...p, url: p.path ? photoUrl(p.path) : undefined })) as Photo[] })
   const rpc = async <T = null,>(fn: string, args: Record<string, unknown> = {}) => { const { data, error } = await sb.rpc(fn, args); if (error) fail(error); return data as T }
 
   const apply = (q: Query) => {
@@ -80,13 +81,20 @@ export function createLive(url: string, key: string): Api {
     async saveName(name) { await ok(sb.from('profiles').update({ name }).eq('id', await uid()).select('id')) },
     async deleteMe() {
       const id = await uid()
-      const { data: files } = await sb.storage.from('photos').list(id, { limit: 1000 })
-      if (files?.length) await sb.storage.from('photos').remove(files.map((f) => `${id}/${f.name}`))
+      // снимките и непрегледаните документи не са в базата и не изчезват сами с профила
+      for (const box of ['photos', 'proofs']) {
+        const { data: files } = await sb.storage.from(box).list(id, { limit: 1000 })
+        if (files?.length) await sb.storage.from(box).remove(files.map((f) => `${id}/${f.name}`))
+      }
       await rpc('delete_me'); await sb.auth.signOut({ scope: 'local' })
     },
     async exportMe() {
-      const [p, c, l, r, m, f, s] = await Promise.all(['profiles', 'cards', 'listings', 'rings', 'messages', 'favorites', 'searches'].map(async (t) => { const id = await uid(); const col = { profiles: 'id', cards: 'user_id', listings: 'owner_id', favorites: 'user_id', searches: 'user_id' }[t]; const q = sb.from(t).select('*'); return ok(col ? q.eq(col, id) : q) }))
-      return { профил: p, визитка: c, обяви: l, звънения: r, съобщения: m, любими: f, търсения: s }
+      const id = await uid(); const mine = (await ok(sb.from('listings').select('id').eq('owner_id', id))).map((x) => x.id as string)
+      const [p, c, l, a, h, r, m, f, s, n, g, d, q] = await Promise.all([['profiles', 'id'], ['cards', 'user_id'], ['listings', 'owner_id'], ['listing_places', 'listing_id'], ['slots', 'listing_id'], ['rings', ''], ['messages', ''], ['favorites', 'user_id'], ['searches', 'user_id'], ['notices', 'user_id'], ['reports', 'reporter_id'], ['proofs', 'owner_id'], ['quiet', 'user_id']].map(async ([t, col]) => {
+        const x = sb.from(t!).select(t === 'profiles' ? PERSON : t === 'slots' ? 'id,listing_id,starts_at,minutes,taken' : '*')
+        const { data } = await (col === 'listing_id' ? x.in(col, mine) : col ? x.eq(col, id) : x); return data ?? []
+      }))
+      return { профил: p, визитка: c, обяви: l, адреси: a, часове: h, звънения: r, съобщения: m, любими: f, търсения: s, известия: n, сигнали: g, документи: d, спрени_писма: q }
     },
 
     async card() { const id = await uid(); const { data, error } = await sb.from('cards').select('*').eq('user_id', id).maybeSingle(); if (error) fail(error); return (data ?? {}) as Card },
@@ -108,7 +116,9 @@ export function createLive(url: string, key: string): Api {
     seen(id) { void sb.rpc('count_view', { p_listing: id }) },
 
     async mine() { return ((await ok(sb.from('listings').select(LISTING).eq('owner_id', await uid()).order('created_at', { ascending: false }))) as unknown as Listing[]).map(fix) },
-    async save(f, place, id) {
+    async save({ energy_class, energy_kwh, ...rest }, place, id) {
+      // полетата за енергия се пращат само ако базата вече ги познава или има какво да се запише
+      const f = energy_class || energy_kwh || energy ? { ...rest, energy_class: energy_class ?? null, energy_kwh: energy_kwh ?? null } : rest
       const row = id ? await ok(sb.from('listings').update(f).eq('id', id).select('id').single()) : await ok(sb.from('listings').insert(f).select('id').single())
       const listing_id = (row as { id: string }).id
       await ok(sb.from('listing_places').upsert({ listing_id, ...place }).select('listing_id'))
@@ -184,6 +194,8 @@ export function createLive(url: string, key: string): Api {
 
     overview: () => rpc('admin_overview'),
     async holds() { return ((await ok(sb.from('listings').select(LISTING).eq('review', 'hold').eq('status', 'active').order('updated_at'))) as unknown as Listing[]).map(fix) },
+    async blocked() { return ((await ok(sb.from('listings').select(LISTING).eq('review', 'blocked').order('updated_at', { ascending: false }).limit(100))) as unknown as Listing[]).map(fix) },
+    banned: () => rpc('admin_banned'),
     async reports() {
       const rows = (await ok(sb.from('reports').select(`id,listing_id,reason,note,created_at,listing:listings!reports_listing_id_fkey(${LISTING}),reporter:profiles!reports_reporter_id_fkey(name)`).eq('status', 'new').order('created_at'))) as unknown as (Omit<Report, 'reporter'> & { reporter: { name: string } | null })[]
       return rows.map((r) => ({ ...r, listing: r.listing ? fix(r.listing) : null, reporter: r.reporter?.name ?? 'Съсед' }))
@@ -192,14 +204,14 @@ export function createLive(url: string, key: string): Api {
       const rows = (await ok(sb.from('proofs').select(`id,owner_id,listing_id,path,created_at,owner:profiles!proofs_owner_id_fkey(name),listing:listings!proofs_listing_id_fkey(${LISTING})`).eq('status', 'new').order('created_at'))) as unknown as (Omit<Proof, 'owner' | 'url'> & { path: string | null; owner: { name: string } | null })[]
       return Promise.all(rows.map(async (p) => ({ ...p, listing: p.listing ? fix(p.listing) : null, owner: p.owner?.name ?? 'Съсед', url: p.path ? (await sb.storage.from('proofs').createSignedUrl(p.path, 600)).data?.signedUrl ?? null : null })))
     },
-    review: (p_listing, p_review) => rpc('admin_review', { p_listing, p_review }),
+    review: (p_listing, p_review, p_reason) => rpc('admin_review', { p_listing, p_review, ...(p_reason && { p_reason }) }),
     async decideProof(p_proof, p_ok, p_note) { const path = await rpc<string | null>('admin_decide_proof', { p_proof, p_ok, p_note: p_note ?? null }); if (path) await sb.storage.from('proofs').remove([path]) },
-    ban: (p_user, p_on) => rpc('admin_ban', { p_user, p_on }),
+    ban: (p_user, p_on, p_reason) => rpc('admin_ban', { p_user, p_on, ...(p_reason && { p_reason }) }),
     closeReport: (p_report) => rpc('admin_close_report', { p_report }),
     write: (l) => rpc('write_letter', { p_topic: l.topic, p_name: l.name, p_email: l.email, p_body: l.body, p_page: l.page ?? null }),
     async letters() { return (await ok(sb.from('letters').select('id,topic,name,email,body,page,created_at').is('done_at', null).order('created_at', { ascending: false }).limit(200))) as Letter[] },
     closeLetter: (p_letter) => rpc('admin_close_letter', { p_letter }),
-    async site() { return (await ok(sb.from('site').select('operator,operator_id,operator_address,operator_email').single())) as Site },
+    async site() { return (await ok(sb.from('site').select('*').single())) as Site },
     async saveSite(s) { await ok(sb.from('site').update({ ...s, updated_at: new Date().toISOString() }).eq('id', true).select('id')) },
   }
 }

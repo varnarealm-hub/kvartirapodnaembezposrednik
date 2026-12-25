@@ -39,6 +39,10 @@
 .foot li a { display: inline-block; padding: 5px 0; text-decoration: none; }
 .foot li a:hover { text-decoration: underline; }
 
+.cookienote { position: fixed; z-index: 60; left: 24px; bottom: 24px; width: min(470px, 100% - 32px); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: start; padding: 20px 14px 20px 20px; background: var(--bg); color: var(--ink); border-radius: 14px; box-shadow: 0 0 0 2.5px var(--ink), 0 14px 34px rgba(43, 14, 34, 0.24); }
+.cookienote h2 { font-size: 25px; line-height: 1.05; }
+.cookienote p { margin: 6px 0 14px; font-size: 16px; line-height: 1.42; }
+.cookienote .icon-btn { margin: -6px 0 0; }
 .toasts { position: fixed; z-index: 100; left: 50%; bottom: 28px; transform: translateX(-50%); display: grid; gap: 8px; width: min(460px, 100% - 32px); pointer-events: none; }
 .toast { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 14px 18px; border-radius: 10px; background: #2b0e22; color: #fff; font-weight: 650; animation: rise 0.22s; pointer-events: auto; box-shadow: 0 0 0 1.5px rgba(255, 234, 240, 0.25); }
 .toast.bad { background: #a92507; }
@@ -500,6 +504,12 @@
   .tabs a.active svg { stroke-width: 2.7; }
   .tabs .plus .ti { width: 50px; height: 32px; margin-top: -4px; border-radius: 9px; background: #ffd62e; color: #2b0e22; box-shadow: inset 0 -3px 0 #dba900; }
   .toasts { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); }
+  .cookienote { left: 10px; right: 10px; width: auto; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); gap: 12px; padding: 14px 8px 14px 14px; }
+  main:has(.callbar) ~ .cookienote { bottom: calc(146px + env(safe-area-inset-bottom, 0px)); }
+  .cookienote svg { width: 44px; height: 44px; }
+  .cookienote .icon-btn svg { width: auto; height: auto; }
+  .cookienote h2 { font-size: 22px; }
+  .cookienote p { font-size: 15px; margin-bottom: 10px; }
   .demobar { font-size: 14px; justify-content: space-between; padding: 6px 12px; }
   .demobar > span { flex: 1 1 100%; text-align: center; }
   .demobar div { width: 100%; }

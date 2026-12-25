@@ -33,6 +33,8 @@ jobs:
           npm run gotovi
           test -z "$(git status --porcelain)" || echo "::warning::Готовите страници са по-стари от кода. Пусни npm run gotovi и качи промените."
       - run: npm run build
+      - name: Прави ли се и там, където стигат само src и public
+        run: rm -rf content docs scripts supabase dist && npx vite build
 
   navan:
     name: Навън

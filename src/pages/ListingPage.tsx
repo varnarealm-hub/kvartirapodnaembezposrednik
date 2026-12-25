@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { Suspense, lazy, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import { find, one } from '../api/source'
 import type { Listing } from '../api/types'
 import { PLACES, cityByName, districtOf, km } from '../data/cities'
-import { BUILDS, FURNISHED, HEATING, KINDS, PERKS, PETS, REASONS, type Reason } from '../data/dict'
+import { BUILDS, FLAGS, FURNISHED, HEATING, KINDS, PERKS, PETS, REASONS, type Reason } from '../data/dict'
 import { CITY_M2, CITY_M2_NOTE, firstDay, m2Verdict } from '../lib/cost'
-import { ago, dayShort, eur, floorText, freeFrom, months, num, peopleText, time } from '../lib/format'
+import { ago, dayShort, energyText, eur, floorText, freeFrom, months, num, peopleText, time } from '../lib/format'
 import { codeFrom, listingSlug, listingUrl, queryPath } from '../lib/slug'
 import { applyHead, listingHead } from '../seo'
 import { useApp, useLoad } from '../state'
-import { Face, Pic, Sheet, patchVar, photoLabel } from '../ui/bits'
+import { Face, Field, Pic, Sheet, patchVar, photoLabel } from '../ui/bits'
 import { Intercom } from '../ui/Intercom'
 import { Icon } from '../ui/icons'
 import { ListingCard } from '../ui/ListingCard'
@@ -27,7 +27,7 @@ export function ListingPage() {
   if (error) return <div className="wrap band"><Trouble onRetry={reload} /></div>
   if (loading && !l) return <div className="wrap band"><Loading /></div>
   if (!l) return <Missing />
-  return <View l={l} />
+  return <View l={l} reload={reload} />
 }
 
 function Gallery({ l }: { l: Listing }) {
@@ -49,7 +49,23 @@ function Gallery({ l }: { l: Listing }) {
   )
 }
 
-function View({ l }: { l: Listing }) {
+const Judge = lazy(() => import('../ui/Judge').then((m) => ({ default: m.Judge })))
+
+/** Скритата обява я виждат само собственикът, хората, които вече са звънели, и домоуправителят. Тук пише защо. */
+function Hidden({ l, reload }: { l: Listing; reload: () => void }) {
+  const { me } = useApp()
+  const own = me?.id === l.owner_id
+  const why = l.review === 'blocked' ? 'Обявата е спряна.' : l.status === 'rented' ? 'Вече е отдадена.' : l.status === 'paused' ? 'Обявата спи, защото не е потвърдена.' : l.status === 'draft' ? 'Това е чернова.' : l.review === 'hold' ? 'Обявата чака преглед от човек.' : ''
+  if (!why && !me?.admin) return null
+  return (
+    <div className="note stack hiddenote no-print" style={{ '--g': '12px' } as CSSProperties}>
+      <p>{why ? <><b>{why}</b> {l.status === 'rented' && l.review === 'ok' ? 'Затова не се вижда от другите.' : 'Не се вижда от другите.'}</> : <><b>Свети.</b> Всички я виждат.</>}{(own || me?.admin) && l.review === 'blocked' && l.review_note ? ` Причина: ${l.review_note}` : ''}{(own || me?.admin) && l.review === 'hold' && l.flags.length ? ` Причина: ${l.flags.map((x) => FLAGS[x] ?? x).join(', ')}.` : ''}</p>
+      {me?.admin && <Suspense><Judge l={l} done={reload} /></Suspense>}
+    </div>
+  )
+}
+
+function View({ l, reload }: { l: Listing; reload: () => void }) {
   const { favs, toggleFav, me, toast } = useApp()
   const [tell, setTell] = useState(false)
   const slots = useLoad(() => api.slots(l.id), [l.id])
@@ -71,6 +87,7 @@ function View({ l }: { l: Listing }) {
     <>
       <article className="wrap listing">
         <div className="l-main">
+          <Hidden l={l} reload={reload} />
           <Gallery l={l} />
           <header className="l-head">
             <div><h1 className="h2">{KINDS[l.kind].one}, {l.district}</h1><p className="lead">{l.title ? `${l.title}. ` : ''}{l.city}</p></div>
@@ -84,7 +101,7 @@ function View({ l }: { l: Listing }) {
           </div>
 
           <dl className="facts">
-            {([['Площ', `${num(l.area)} м²`], ['Етаж', l.floor == null ? null : floorText(l.floor, l.floors)!.replace('Етаж ', '')], ['Строителство', l.build && BUILDS[l.build]], ['Отопление', l.heating && HEATING[l.heating]], ['Обзавеждане', FURNISHED[l.furnished]], ['Свободна', freeFrom(l.free_from).replace('Свободна ', '')], ['Най-малко за', months(l.min_months)], ['Депозит', l.deposit ? eur(l.deposit) : 'Няма']] as [string, string | null][]).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+            {([['Площ', `${num(l.area)} м²`], ['Етаж', l.floor == null ? null : floorText(l.floor, l.floors)!.replace('Етаж ', '')], ['Строителство', l.build && BUILDS[l.build]], ['Отопление', l.heating && HEATING[l.heating]], ['Обзавеждане', FURNISHED[l.furnished]], ['Свободна', freeFrom(l.free_from).replace('Свободна ', '')], ['Най-малко за', months(l.min_months)], ['Депозит', l.deposit ? eur(l.deposit) : 'Няма'], ['Енергиен сертификат', energyText(l)]] as [string, string | null][]).filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
           </dl>
 
           {l.about && <section className="l-about"><Face person={l.owner} size={52} /><div><p>{l.about}</p><p className="soft small">{l.owner.name}, собственик</p></div></section>}
@@ -129,8 +146,8 @@ function View({ l }: { l: Listing }) {
 function Checks({ l, onTell, odd }: { l: Listing; onTell: () => void; odd?: boolean }) {
   const items: [boolean, string, string][] = [
     [!!l.owner.owner_checked_at, 'Собственик', l.owner.owner_checked_at ? 'Показал е документ за имота.' : 'Не е показал документ. Поискай го на огледа.'],
-    [true, 'Снимки', 'Не се повтарят в обява на друг човек.'],
-    [true, 'Текст', 'Няма думи за комисион, агенция или платен оглед.'],
+    [!l.flags.includes('photo_twin'), 'Снимки', l.flags.includes('photo_twin') ? 'Поне една се повтаря в обява на друг човек.' : 'Не се повтарят в обява на друг човек.'],
+    [!l.flags.includes('broker_words'), 'Текст', l.flags.includes('broker_words') ? 'Има думи за комисион, агенция или платен оглед.' : 'Няма думи за комисион, агенция или платен оглед.'],
     [!odd, 'Цена', odd ? 'Подозрително ниска за града. Не давай пари преди оглед.' : 'Не е подозрително ниска за града.'],
     [true, 'Свежест', `Собственикът потвърди, че е свободна, ${ago(l.confirmed_at)}.`],
   ]
@@ -141,19 +158,27 @@ function Checks({ l, onTell, odd }: { l: Listing; onTell: () => void; odd?: bool
   )
 }
 
+/** Сигнал може да прати всеки. Който има профил, научава решението в домофона, останалите по пощата. */
 function Tell({ l, onClose }: { l: Listing; onClose: () => void }) {
-  const { needMe, toast, oops } = useApp()
+  const { me, toast, oops } = useApp()
   const [r, setR] = useState<Reason>('broker')
-  const [note, setNote] = useState('')
-  const send = async () => {
-    if (!needMe('За да сигнализираш, ти трябва профил.')) return onClose()
-    try { await api.report(l.id, r, note); toast('Благодарим. Бабите ще погледнат.'); onClose() } catch (e) { oops(e) }
+  const [f, setF] = useState({ name: '', email: '', note: '' })
+  const [busy, setBusy] = useState(false)
+  const send = async (e: FormEvent) => {
+    e.preventDefault(); setBusy(true)
+    try {
+      if (me) await api.report(l.id, r, f.note)
+      else await api.write({ topic: 'illegal', name: f.name, email: f.email, body: `${REASONS[r]}. ${f.note}`.trim(), page: `/o/${l.code}` })
+      toast(me ? 'Приехме сигнала. Ще ти пишем какво сме решили.' : 'Приехме сигнала. Потвърждението е в пощата ти.'); onClose()
+    } catch (x) { setBusy(false); oops(x) }
   }
   return (
-    <Sheet title="Кажи на бабите" onClose={onClose} foot={<button type="button" className="btn lg wide" onClick={send}>Изпрати</button>}>
-      <div className="stack"><p>Какво не е наред с тази обява? Собственикът няма да разбере кой е казал.</p>
-        <div className="radio-list" role="radiogroup">{(Object.keys(REASONS) as Reason[]).map((k) => <label key={k}><input type="radio" name="reason" checked={r === k} onChange={() => setR(k)} /><span>{REASONS[k]}</span></label>)}</div>
-        <div className="field"><label htmlFor="tell-note">Подробности</label><textarea id="tell-note" className="in" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="По желание" /></div></div>
+    <Sheet title="Кажи на бабите" onClose={onClose} foot={<button type="submit" form="tell" className="btn lg wide" disabled={busy}>Изпрати</button>}>
+      <form id="tell" className="stack" onSubmit={send}><p>Какво не е наред с тази обява? Собственикът няма да разбере кой е казал.</p>
+        <div className="radio-list" role="radiogroup" aria-label="Какво не е наред">{(Object.keys(REASONS) as Reason[]).map((k) => <label key={k}><input type="radio" name="reason" checked={r === k} onChange={() => setR(k)} /><span>{REASONS[k]}</span></label>)}</div>
+        <Field id="tell-note" label="Подробности"><textarea id="tell-note" className="in" maxLength={500} required={r === 'other'} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={r === 'other' ? 'Какво видя' : 'По желание'} /></Field>
+        {!me && <div className="cols2"><Field id="tell-name" label="Как се казваш"><input id="tell-name" className="in" required minLength={2} maxLength={60} autoComplete="given-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field><Field id="tell-email" label="Имейл за отговор"><input id="tell-email" type="email" className="in" required maxLength={120} autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field></div>}
+        <p className="small soft">С изпращането потвърждаваш, че го пишеш добросъвестно и че е вярно.</p></form>
     </Sheet>
   )
 }

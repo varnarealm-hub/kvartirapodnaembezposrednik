@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { cityBySlug } from '../data/cities'
 import { TIPS, tipBody, tipBySlug } from '../data/saveti'
-import { CATEGORIES, split, type Category } from '../lib/front'
+import { CATEGORIES, type Category } from '../lib/front'
 import { fullDay } from '../lib/format'
 import { Md, blocks } from '../lib/md'
 import { useReady } from '../lib/ready'
@@ -43,7 +43,7 @@ function Tip({ slug }: { slug: string }) {
   const t = tipBySlug(slug)!
   useHead(tipHead(t))
   const { data, error } = useReady('tip:' + slug, () => tipBody(slug))
-  const list = useMemo(() => (data ? blocks(split(data).body) : []), [data])
+  const list = useMemo(() => (data ? blocks(data) : []), [data])
   const toc = list.filter((b) => b.t === 'h2')
   const cat = CATEGORIES[t.category]
   const city = cityBySlug(t.city)
@@ -51,7 +51,7 @@ function Tip({ slug }: { slug: string }) {
   return (
     <article>
       <PageHead patch={cat.patch} art={t.art} title={t.title} crumbs={[['Наръчник', '/saveti']]}>
-        <p className="phead-meta">{cat.name}, {t.minutes} {t.minutes === 1 ? 'минута' : 'минути'} четене. Проверено на {fullDay(t.checked)}</p>
+        <p className="phead-meta">{cat.name}, {t.minutes} {t.minutes === 1 ? 'минута' : 'минути'} четене. Проверено на {fullDay(t.checked)} Писано с изкуствен интелект по посочените източници.</p>
       </PageHead>
       <div className="wrap tip-in">
         {toc.length > 2 && <nav className="tip-toc" aria-label="В тази статия"><p className="label">В статията</p><ol>{toc.map((b) => 'id' in b && <li key={b.id}><a href={'#' + b.id}>{b.x}</a></li>)}</ol></nav>}

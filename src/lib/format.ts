@@ -65,5 +65,7 @@ export function floorText(f?: number | null, fs?: number | null) {
   const name = f === -1 ? 'Сутерен' : f === 0 ? 'Партер' : `Етаж ${f}`
   return fs ? `${name} от ${fs}` : name
 }
+/** От сертификата на сградата: „C, 142 kWh/м² на година“ */
+export const energyText = (l: { energy_class?: string | null; energy_kwh?: number | null }) => [l.energy_class, l.energy_kwh && `${num(l.energy_kwh)} kWh/м² на година`].filter(Boolean).join(', ') || null
 export const months = (m: number) => (m % 12 === 0 ? pl(m / 12, 'година', 'години') : pl(m, 'месец', 'месеца'))
 export const peopleText = (k: number) => (k === 1 ? 'сам човек' : k === 2 ? 'двама' : k === 3 ? 'трима' : k === 4 ? 'четирима' : `${k} души`)

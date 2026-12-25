@@ -17,7 +17,11 @@ const files = readdirSync(DIR).filter((f) => f.endsWith('.md'))
 describe('наръчникът', () => {
   it('списъкът е пресен: след промяна в content/saveti се пуска „npm run gotovi“', () => {
     expect(TIPS.map((t) => t.slug).sort()).toEqual(files.map((f) => f.slice(0, -3)).sort())
-    for (const t of TIPS) expect(t).toEqual(JSON.parse(JSON.stringify(readTip(t.slug, readFileSync(`${DIR}${t.slug}.md`, 'utf8')))))
+    for (const t of TIPS) {
+      const raw = readFileSync(`${DIR}${t.slug}.md`, 'utf8')
+      expect(t).toEqual(JSON.parse(JSON.stringify(readTip(t.slug, raw))))
+      expect(JSON.parse(readFileSync(`src/data/statii/${t.slug}.json`, 'utf8')).text, t.slug).toBe(split(raw).body.replace(/\r/g, '').trim())
+    }
   })
   it('всяка статия има кратко, източник, картинка и живи съседи', () => {
     for (const t of TIPS) {

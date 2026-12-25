@@ -110,19 +110,22 @@ function Mine({ l, reload }: { l: Listing; reload: () => void }) {
   const [slots, setSlots] = useState(false)
   const run = (p: Promise<unknown>, text: string) => p.then(() => { toast(text); reload() }, oops)
   const age = daysBetween(new Date(l.confirmed_at), new Date())
-  const [word, cls] = l.review === 'hold' && l.status === 'active' ? ['На преглед', 'brick'] : l.review === 'blocked' ? ['Спряна', 'brick'] : STATE[l.status]!
+  const blocked = l.review === 'blocked', shown = l.status === 'active' && l.review === 'ok'
+  const [word, cls] = l.review === 'hold' && l.status === 'active' ? ['На преглед', 'brick'] : blocked ? ['Спряна', 'brick'] : STATE[l.status]!
   return (
     <li className="mine"><ListingRow l={l}><span className={'tag ' + cls}>{word}</span></ListingRow>
-      <p className="small soft">{l.status === 'active' ? <>{pl(l.views, 'поглед', 'погледа')}, {pl(l.saves, 'сърце', 'сърца')}. Потвърдена {ago(l.confirmed_at)}.</> : l.status === 'paused' ? 'Не се вижда. Събуди я, ако още е свободна.' : l.status === 'rented' ? 'Честито! Не се вижда от никого.' : 'Довърши я, за да светне.'}</p>
-      {l.review === 'hold' && l.flags.length > 0 && <p className="small">{l.flags.map((x) => FLAGS[x] ?? x).join('. ')}.</p>}
+      <p className="small soft">{blocked ? 'Не се вижда от никого.' : l.status === 'active' ? <>{pl(l.views, 'поглед', 'погледа')}, {pl(l.saves, 'сърце', 'сърца')}. Потвърдена {ago(l.confirmed_at)}.</> : l.status === 'paused' ? 'Не се вижда. Събуди я, ако още е свободна.' : l.status === 'rented' ? 'Честито! Не се вижда от никого.' : 'Довърши я, за да светне.'}</p>
+      {l.review === 'hold' && l.flags.length > 0 && <p className="small">Автоматична проверка я скри: {l.flags.map((x) => (FLAGS[x] ?? x).replace(/^./, (c) => c.toLowerCase())).join(', ')}. Ще я погледне човек.</p>}
+      {blocked && <p className="small"><b>Защо:</b> {l.review_note ?? 'Обявата не отговаря на правилата.'} Ако я поправиш или не приемаш решението, пиши ни и човек ще я погледне пак.</p>}
       <div className="row">
-        {l.status === 'active' && <button type="button" className={'btn sm' + (age < 7 ? ' quiet' : '')} onClick={() => run(api.confirm(l.id), 'Записано: още е свободна.')}><Icon name="check" />Още е свободна</button>}
-        {l.status === 'paused' && <button type="button" className="btn sm" onClick={() => run(api.publish(l.id), 'Прозорецът пак свети.')}><Icon name="lamp" />Събуди я</button>}
+        {blocked && <Link className="btn sm" to={`/kontakti?za=listing&ot=/o/${l.code}`}><Icon name="send" />Пиши ни</Link>}
+        {shown && <button type="button" className={'btn sm' + (age < 7 ? ' quiet' : '')} onClick={() => run(api.confirm(l.id), 'Записано: още е свободна.')}><Icon name="check" />Още е свободна</button>}
+        {l.status === 'paused' && !blocked && <button type="button" className="btn sm" onClick={() => run(api.publish(l.id), 'Прозорецът пак свети.')}><Icon name="lamp" />Събуди я</button>}
         {l.status === 'draft' && <Link className="btn sm" to={`/pusni/${l.id}`}>Довърши</Link>}
-        {l.status === 'rented' && <button type="button" className="btn sm quiet" onClick={() => run(api.publish(l.id), 'Прозорецът пак свети.')}>Пусни отново</button>}
+        {l.status === 'rented' && !blocked && <button type="button" className="btn sm quiet" onClick={() => run(api.publish(l.id), 'Прозорецът пак свети.')}>Пусни отново</button>}
         {l.status !== 'draft' && <Link className="btn sm quiet" to={`/pusni/${l.id}`}><Icon name="pencil" />Промени</Link>}
-        {l.status === 'active' && <><button type="button" className="btn sm quiet" onClick={() => setSlots(true)}><Icon name="calendar" />Огледи</button><Link className="btn sm quiet" to={`/afish/${l.code}`}><Icon name="print" />Афиш</Link><button type="button" className="btn sm quiet" onClick={() => run(api.setStatus(l.id, 'rented'), 'Честито! Казахме на чакащите.')}><Icon name="key" />Отдадох я</button></>}
-        {l.status !== 'active' && <button type="button" className="icon-btn" aria-label="Изтрий обявата" onClick={() => { if (confirmTwice(l.id)) void run(api.remove(l.id), 'Обявата е изтрита.'); else toast('Натисни кофата още веднъж, за да я изтриеш.') }}><Icon name="trash" /></button>}
+        {l.status === 'active' && !blocked && <><button type="button" className="btn sm quiet" onClick={() => setSlots(true)}><Icon name="calendar" />Огледи</button>{shown && <Link className="btn sm quiet" to={`/afish/${l.code}`}><Icon name="print" />Афиш</Link>}<button type="button" className="btn sm quiet" onClick={() => run(api.setStatus(l.id, 'rented'), 'Честито! Казахме на чакащите.')}><Icon name="key" />Отдадох я</button></>}
+        {(l.status !== 'active' || blocked) && <button type="button" className="icon-btn" aria-label="Изтрий обявата" onClick={() => { if (confirmTwice(l.id)) void run(api.remove(l.id), 'Обявата е изтрита.'); else toast('Натисни кофата още веднъж, за да я изтриеш.') }}><Icon name="trash" /></button>}
       </div>
       {slots && <Sheet title="Часове за оглед" wide onClose={() => setSlots(false)} foot={<button type="button" className="btn lg wide" onClick={() => setSlots(false)}>Готово</button>}><SlotEditor listingId={l.id} /></Sheet>}
     </li>

@@ -4,7 +4,7 @@ import { api } from '../api'
 import { errorText, type Listing, type ListingFields, type Photo, type PlaceInfo } from '../api/types'
 import { cityByName } from '../data/cities'
 import { CityOptions } from '../ui/CityOptions'
-import { BUILDS, FLAGS, FURNISHED, HEATING, KINDS, KIND_KEYS, PERKS, PERK_KEYS, type Build, type Heating } from '../data/dict'
+import { BUILDS, ENERGY, FLAGS, FURNISHED, HEATING, KINDS, KIND_KEYS, PERKS, PERK_KEYS, type Build, type Energy, type Heating } from '../data/dict'
 import { addDays, dayShort, eur, time, ymd } from '../lib/format'
 import { useApp, useLoad } from '../state'
 import { Field, Pic, Pick, PickMany, Stepper, Switch } from '../ui/bits'
@@ -14,7 +14,7 @@ import { YearCostChart } from '../ui/YearCost'
 import { Loading } from './Misc'
 
 const KEY = 'vhodb-chernova'
-const START: ListingFields = { kind: 'two', city: 'Варна', district: '', title: null, about: null, area: 60, floor: 3, floors: 8, build: 'panel', price: 0, deposit: 0, fee: 0, bills_summer: null, bills_winter: null, heating: 'ac', furnished: 'full', perks: [], pets: 'ask', smoking: false, students: true, registration: true, max_people: null, min_months: 12, free_from: ymd(new Date()) }
+const START: ListingFields = { kind: 'two', city: 'Варна', district: '', title: null, about: null, area: 60, floor: 3, floors: 8, build: 'panel', price: 0, deposit: 0, fee: 0, bills_summer: null, bills_winter: null, heating: 'ac', furnished: 'full', perks: [], pets: 'ask', smoking: false, students: true, registration: true, max_people: null, min_months: 12, free_from: ymd(new Date()), energy_class: null, energy_kwh: null }
 const STEPS = ['Жилището', 'Цената', 'Правилата', 'Снимките', 'Огледите', 'Преглед'] as const
 const digits = (v: string) => { const s = v.replace(/\D/g, ''); return s ? Number(s) : null }
 
@@ -53,6 +53,7 @@ export function Publish() {
     if (s === 0 && (f.area < 6 || f.area > 600)) return 'Провери квадратурата.'
     if (s === 0 && f.floor != null && f.floors != null && f.floor > f.floors) return 'Етажът е по-висок от сградата.'
     if (s === 1 && (f.price < 30 || f.price > 20000)) return 'Напиши месечния наем.'
+    if (s === 1 && f.energy_kwh != null && (f.energy_kwh < 1 || f.energy_kwh > 2000)) return 'Провери разхода на енергия от сертификата.'
     if (s === 1 && f.bills_summer != null && f.bills_winter != null && f.bills_winter < f.bills_summer) return 'Зимните сметки са по-ниски от летните. Провери ги.'
     if (s === 3 && photos.length < 3) return 'Трябват поне 3 снимки.'
     return ''
@@ -124,6 +125,9 @@ export function Publish() {
               <Field id="p-fee" label="Такса вход на месец"><div className="unit"><input id="p-fee" className="in" inputMode="numeric" value={f.fee || ''} onChange={(e) => set({ fee: digits(e.target.value) ?? 0 })} placeholder="0" /><span>€</span></div></Field>
             </div>
             <fieldset className="field"><legend className="label">Как се топли</legend><Pick name="heat" options={Object.entries(HEATING) as [Heating, string][]} value={f.heating} onChange={(heating) => set({ heating })} /></fieldset>
+            <div className="note stack" style={{ '--g': '12px' } as CSSProperties}><p><b>Има ли сградата енергиен сертификат?</b> Ако има, законът иска числото от него да стои в обявата, а преди подписване да го покажеш на наемателя. Най-често го пази домоуправителят. Ако няма, остави празно.</p>
+              <div className="cols2"><Field id="p-kwh" label="Разход на първична енергия"><div className="unit"><input id="p-kwh" className="in" inputMode="numeric" value={f.energy_kwh ?? ''} onChange={(e) => set({ energy_kwh: digits(e.target.value) })} placeholder="142" /><span>kWh/м²</span></div></Field>
+                <Field id="p-class" label="Клас"><select id="p-class" className="in" value={f.energy_class ?? ''} onChange={(e) => set({ energy_class: (e.target.value || null) as Energy | null })}><option value="">Не знам</option>{ENERGY.map((x) => <option key={x}>{x}</option>)}</select></Field></div></div>
             <div className="cols2">
               <Field id="p-sum" label="Сметки през лятото" hint="Ток, вода, интернет общо."><div className="unit"><input id="p-sum" className="in" inputMode="numeric" value={f.bills_summer ?? ''} onChange={(e) => set({ bills_summer: digits(e.target.value) })} placeholder="60" /><span>€</span></div></Field>
               <Field id="p-win" label="Сметки през зимата" hint="В най-студения месец."><div className="unit"><input id="p-win" className="in" inputMode="numeric" value={f.bills_winter ?? ''} onChange={(e) => set({ bills_winter: digits(e.target.value) })} placeholder="120" /><span>€</span></div></Field>

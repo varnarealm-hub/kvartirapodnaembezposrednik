@@ -1,6 +1,6 @@
 import type { RoomKind, RoomStyle, ViewKind } from '../art/rooms'
 import type { Patch } from '../art/util'
-import type { Build, Furnished, Heating, Kind, Perk, Pets, Reason } from '../data/dict'
+import type { Build, Energy, Furnished, Heating, Kind, Perk, Pets, Reason } from '../data/dict'
 import type { Query } from '../lib/parse'
 
 export type Person = {
@@ -54,6 +54,9 @@ export type ListingFields = {
   max_people: number | null
   min_months: number
   free_from: string
+  /** От сертификата за енергийни характеристики, ако сградата има такъв */
+  energy_class?: Energy | null
+  energy_kwh?: number | null
 }
 export type ListingStatus = 'draft' | 'active' | 'paused' | 'rented'
 export type Listing = ListingFields & {
@@ -63,6 +66,8 @@ export type Listing = ListingFields & {
   status: ListingStatus
   review: 'ok' | 'hold' | 'blocked'
   flags: string[]
+  /** Причината, ако домоуправителят я е спрял */
+  review_note?: string | null
   views: number
   saves: number
   created_at: string
@@ -103,7 +108,7 @@ export type SavedSearch = { id: string; label: string; query: Query; seen_at: st
 export type Report = { id: string; listing_id: string; reason: Reason; note: string | null; created_at: string; listing: Listing | null; reporter: string }
 export type Proof = { id: string; owner_id: string; listing_id: string | null; created_at: string; url: string | null; owner: string; listing: Listing | null }
 export type Overview = Record<'people' | 'people_week' | 'live' | 'hold' | 'rented' | 'rings_week' | 'opened_week' | 'reports' | 'proofs', number>
-export type Site = { operator: string | null; operator_id: string | null; operator_address: string | null; operator_email: string | null }
+export type Site = Record<'operator' | 'operator_id' | 'operator_vat' | 'operator_address' | 'operator_email' | 'operator_phone', string | null>
 export type PriceCheck = { basis: 'listings' | 'city'; low: number; mid: number; high: number; n?: number; source?: string; as_of?: string; eur_m2?: number } | null
 
 export type PublishResult = { review: 'ok' | 'hold'; flags: string[]; code: string }
@@ -182,11 +187,15 @@ export interface Api {
 
   overview(): Promise<Overview>
   holds(): Promise<Listing[]>
+  /** Спрените обяви и спрените профили: оттук има път назад */
+  blocked(): Promise<Listing[]>
+  banned(): Promise<Banned[]>
   reports(): Promise<Report[]>
   proofs(): Promise<Proof[]>
-  review(id: string, v: 'ok' | 'hold' | 'blocked'): Promise<void>
+  /** Причината отива дословно при собственика */
+  review(id: string, v: 'ok' | 'hold' | 'blocked', reason?: string): Promise<void>
   decideProof(id: string, ok: boolean, note?: string): Promise<void>
-  ban(userId: string, on: boolean): Promise<void>
+  ban(userId: string, on: boolean, reason?: string): Promise<void>
   closeReport(id: string): Promise<void>
   /** Писмо от страницата „Контакти“. Става и без профил. */
   write(l: NewLetter): Promise<void>
@@ -196,10 +205,13 @@ export interface Api {
   saveSite(s: Partial<Site>): Promise<void>
 }
 
-export const TOPICS = { question: 'Въпрос', listing: 'За обява', broker: 'Брокер или измама', mistake: 'Грешка в сайта', data: 'Личните ми данни', press: 'Медии и партньори', other: 'Друго' } as const
+export const TOPICS = { question: 'Въпрос', listing: 'За обява', broker: 'Брокер или измама', illegal: 'Незаконно съдържание', mistake: 'Грешка в сайта', data: 'Личните ми данни', press: 'Медии и партньори', other: 'Друго' } as const
 export type LetterTopic = keyof typeof TOPICS
-export type NewLetter = { topic: LetterTopic; name: string; email: string; body: string; page?: string }
+/** Без име и имейл минава само сигнал за насилие над дете (topic: illegal) */
+export type NewLetter = { topic: LetterTopic; name: string | null; email: string | null; body: string; page?: string }
 export type Letter = NewLetter & { id: string; created_at: string }
+
+export type Banned = { id: string; name: string; banned_at: string; note: string | null }
 
 /** Грешка с код от базата. Текстът за човека е в errorText(). */
 export class ApiError extends Error {
@@ -207,11 +219,11 @@ export class ApiError extends Error {
 }
 const TEXT: Record<string, string> = {
   not_signed_in: 'Първо влез.',
-  banned: 'Този профил е спрян. Пиши на домоуправителя, ако мислиш, че е грешка.',
+  banned: 'Този профил е спрян. Причината я пратихме на имейла ти. Не я приемаш? Пиши ни от „Контакти“.',
   need_photos: 'Трябват поне 3 снимки.',
   phone_in_text: 'Махни телефона от текста. Ще го видят само хората, на които отвориш.',
   too_many: 'Имаш 3 активни обяви. За повече ни прати документ за собственост.',
-  blocked: 'Обявата е спряна от домоуправителя.',
+  blocked: 'Обявата е спряна от домоуправителя. Причината я има в „Моите обяви“.',
   not_available: 'Тази квартира вече не е на сайта.',
   own_listing: 'Това е твоята обява.',
   need_card: 'Първо кажи кой си.',
@@ -224,6 +236,7 @@ const TEXT: Record<string, string> = {
   not_open: 'Оглед се записва, след като ти отворят.',
   not_admin: 'Тук влиза само домоуправителят.',
   is_admin: 'Домоуправител не може да бъде спрян.',
+  owner_banned: 'Профилът на собственика е спрян. Първо върни него от „Домоуправител“.',
   not_found: 'Не го намерихме. Може вече да е изтрито.',
   bad_login: 'Имейлът или паролата не съвпадат.',
   not_confirmed: 'Първо отвори писмото, което ти пратихме, и потвърди имейла си.',

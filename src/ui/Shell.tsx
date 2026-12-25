@@ -8,6 +8,7 @@ import { PLACE, cityPath } from '../lib/slug'
 import { useApp } from '../state'
 import { AuthGate } from './AuthSheet'
 import { Face, Sheet } from './bits'
+import { CookieNote } from './CookieNote'
 import { Icon, type IconName } from './icons'
 
 /** Копчето за стълбищното осветление: денем фасадата е шарена, нощем светят прозорците */
@@ -63,6 +64,7 @@ export function Shell({ children }: { children: ReactNode }) {
       </nav>
       {menu && <Sheet title="Къде отиваме" onClose={() => setMenu(false)}><div className="menusheet">{FOOT.map(([t, list]) => <nav key={t} aria-label={t}><h3>{t}</h3><ul>{list.map(([to, x]) => <li key={to}><Link to={to} onClick={() => setMenu(false)}>{x}</Link></li>)}</ul></nav>)}</div></Sheet>}
       <AuthGate />
+      <CookieNote />
     </>
   )
 }
