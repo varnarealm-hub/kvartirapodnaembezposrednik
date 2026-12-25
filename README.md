@@ -27,13 +27,13 @@ npm run build                    # готовият сайт в папка dist
 
 Сайтът е готови файлове и върви навсякъде. Най-краткият път е GitHub Pages:
 
-1. Settings → Pages → Source: **GitHub Actions**.
-2. Settings → Secrets and variables → Actions → Variables → **New variable**: `PUBLIC_SITE` = `yes`.
-3. Actions → Сайт → **Run workflow**.
+```bash
+npm run publish:site
+```
 
-Оттам нататък всяка промяна излиза сама, а на всеки час новите обяви получават своя страница за Google и картинка при споделяне.
+Командата прави сайта и го слага в клона `gh-pages`. Щом той се появи, GitHub показва сайта на `https://<профил>.github.io/<хранилище>/`. Оттам нататък всяка промяна в `main` излиза сама, а на всеки час новите обяви получават своя страница за Google и картинка при споделяне. Изтриеш ли клона, сайтът спира.
 
-За собствен домейн, Cloudflare Pages или Netlify: команда `npm run build`, папка `dist`, променлива `VITE_SITE_URL` с адреса на сайта.
+За собствен домейн: променлива `SITE_URL` в Settings → Secrets and variables → Actions → Variables, и CNAME запис към `<профил>.github.io`. За Cloudflare Pages или Netlify: команда `npm run build`, папка `dist`, променлива `VITE_SITE_URL` с адреса на сайта.
 
 ## Базата
 

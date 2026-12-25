@@ -1,9 +1,8 @@
 name: Сайт
 
-# При всяка промяна проверява кода. Навън го пуска само ако собственикът е разрешил:
-#   Settings → Pages → Source: GitHub Actions
-#   Settings → Secrets and variables → Actions → Variables → PUBLIC_SITE = yes
-# След това страниците се опресняват на всеки час, за да имат новите обяви свои адреси в Google.
+# При всяка промяна проверява кода. Ако има клон gh-pages, значи собственикът е пуснал сайта навън:
+# тогава го обновява след всяка промяна и на всеки час, за да имат новите обяви свои страници в Google.
+# За собствен домейн: Settings → Secrets and variables → Actions → Variables → SITE_URL = https://домейнът
 on:
   push:
     branches: [main]
@@ -33,27 +32,18 @@ jobs:
 
   navan:
     name: Навън
-    if: vars.PUBLIC_SITE == 'yes'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - id: pusnat
+        run: git ls-remote --exit-code origin gh-pages > /dev/null && echo "da=1" >> "$GITHUB_OUTPUT" || echo "Сайтът още не е пуснат навън."
+      - if: steps.pusnat.outputs.da
+        uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
-      - id: pages
-        uses: actions/configure-pages@v5
-      - run: npm ci
-      - run: npm run build
+      - if: steps.pusnat.outputs.da
+        run: npm ci && npm run publish:site
         env:
-          VITE_SITE_URL: ${{ steps.pages.outputs.base_url }}
-          VITE_BASE: ${{ steps.pages.outputs.base_path }}/
-      - uses: actions/upload-pages-artifact@v3
-        with: { path: dist }
-      - id: deploy
-        uses: actions/deploy-pages@v4
+          SITE_URL: ${{ vars.SITE_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
