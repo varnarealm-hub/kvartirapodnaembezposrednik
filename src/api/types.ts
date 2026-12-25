@@ -70,7 +70,7 @@ export type Listing = ListingFields & {
   confirmed_at: string
   photos: Photo[]
   owner: Person
-  /** рисувана примерна обява, не е истинска квартира */
+  /** рисувана обява от прегледа; в истинския сайт такива няма */
   example?: boolean
 }
 export type PlaceInfo = { address: string | null; bell: string | null; note: string | null }
@@ -103,7 +103,7 @@ export type SavedSearch = { id: string; label: string; query: Query; seen_at: st
 export type Report = { id: string; listing_id: string; reason: Reason; note: string | null; created_at: string; listing: Listing | null; reporter: string }
 export type Proof = { id: string; owner_id: string; listing_id: string | null; created_at: string; url: string | null; owner: string; listing: Listing | null }
 export type Overview = Record<'people' | 'people_week' | 'live' | 'hold' | 'rented' | 'rings_week' | 'opened_week' | 'reports' | 'proofs', number>
-export type Site = { examples: boolean; operator: string | null; operator_id: string | null; operator_address: string | null; operator_email: string | null }
+export type Site = { operator: string | null; operator_id: string | null; operator_address: string | null; operator_email: string | null }
 export type PriceCheck = { basis: 'listings' | 'city'; low: number; mid: number; high: number; n?: number; source?: string; as_of?: string; eur_m2?: number } | null
 
 export type PublishResult = { review: 'ok' | 'hold'; flags: string[]; code: string }
@@ -179,9 +179,18 @@ export interface Api {
   decideProof(id: string, ok: boolean, note?: string): Promise<void>
   ban(userId: string, on: boolean): Promise<void>
   closeReport(id: string): Promise<void>
+  /** Писмо от страницата „Контакти“. Става и без профил. */
+  write(l: NewLetter): Promise<void>
+  letters(): Promise<Letter[]>
+  closeLetter(id: string): Promise<void>
   site(): Promise<Site>
   saveSite(s: Partial<Site>): Promise<void>
 }
+
+export const TOPICS = { question: 'Въпрос', listing: 'За обява', broker: 'Брокер или измама', mistake: 'Грешка в сайта', data: 'Личните ми данни', press: 'Медии и партньори', other: 'Друго' } as const
+export type LetterTopic = keyof typeof TOPICS
+export type NewLetter = { topic: LetterTopic; name: string; email: string; body: string; page?: string }
+export type Letter = NewLetter & { id: string; created_at: string }
 
 /** Грешка с код от базата. Текстът за човека е в errorText(). */
 export class ApiError extends Error {
@@ -212,8 +221,9 @@ const TEXT: Record<string, string> = {
   exists: 'Този имейл вече има профил. Влез с него.',
   weak_password: 'Паролата трябва да е поне 8 знака.',
   mail_off: 'Сайтът още не може да праща писма до този имейл.',
-  rate: 'Много опити наведнъж. Изчакай няколко минути.',
-  example: 'Това е примерна обява, няма на кого да звъннеш.',
+  rate: 'Много опити наведнъж. Изчакай малко и пробвай пак.',
+  no_box: 'Кутията за писма още не е закачена. Опитай пак по-късно.',
+  bad_letter: 'Провери имейла и напиши поне едно изречение.',
   file: 'Файлът не е снимка или е прекалено голям.',
   offline: 'Няма връзка. Провери интернета и опитай пак.',
 }

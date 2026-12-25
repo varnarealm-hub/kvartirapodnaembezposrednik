@@ -2,7 +2,7 @@ import { createClient, type PostgrestError } from '@supabase/supabase-js'
 import { extOf, prepare } from '../lib/photo'
 import { sorted } from '../lib/match'
 import type { Query } from '../lib/parse'
-import { ApiError, type Api, type Card, type Listing, type Message, type Notice, type Person, type Photo, type Proof, type Report, type Ring, type SavedSearch, type Site, type Slot, type Topic, type Viewing } from './types'
+import { ApiError, type Api, type Card, type Letter, type Listing, type Message, type Notice, type Person, type Photo, type Proof, type Report, type Ring, type SavedSearch, type Site, type Slot, type Topic, type Viewing } from './types'
 
 const PERSON = 'id,name,patch,owner_checked_at,rings_got,rings_answered,answer_minutes,created_at'
 const LISTING = `*,photos:listing_photos(id,path,pos,w,h),owner:profiles!listings_owner_id_fkey(${PERSON})`
@@ -13,6 +13,8 @@ const AUTH: Record<string, string> = {
 }
 const fail = (e: { message: string; code?: string } | PostgrestError): never => {
   if (/fetch|network/i.test(e.message)) throw new ApiError('offline', e.message)
+  // базата още не познава функцията: новият код е пуснат преди промяната в нея
+  if (e.code === 'PGRST202') throw new ApiError('no_box', e.message)
   throw new ApiError(e.code && AUTH[e.code] ? AUTH[e.code]! : /^[a-z_]+$/.test(e.message) ? e.message : 'unknown', e.message)
 }
 type Res<T> = { data: T; error: PostgrestError | null }
@@ -152,12 +154,16 @@ export function createLive(url: string, key: string): Api {
     subscribe(cb) {
       subs.add(cb)
       const on = (t: Topic) => () => cb(t)
-      const ch = sb.channel('domofon')
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, on('messages'))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'rings' }, on('rings'))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, on('notices')).subscribe()
-      const { data } = sb.auth.onAuthStateChange((e) => { if (e !== 'TOKEN_REFRESHED') setTimeout(() => cb('session'), 0) })
-      return () => { subs.delete(cb); data.subscription.unsubscribe(); void sb.removeChannel(ch) }
+      // домофонът слуша на живо само за влезли хора: на гост не му трябва, а и връзките са броени
+      let ch: ReturnType<typeof sb.channel> | null = null
+      const listen = (yes: boolean) => {
+        if (!yes) { if (ch) void sb.removeChannel(ch); ch = null } else ch ??= sb.channel('domofon')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, on('messages'))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'rings' }, on('rings'))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'notices' }, on('notices')).subscribe()
+      }
+      const { data } = sb.auth.onAuthStateChange((e, session) => { if (e !== 'TOKEN_REFRESHED') setTimeout(() => { listen(!!session); cb('session') }, 0) })
+      return () => { subs.delete(cb); data.subscription.unsubscribe(); listen(false) }
     },
 
     async searches() {
@@ -182,7 +188,10 @@ export function createLive(url: string, key: string): Api {
     async decideProof(p_proof, p_ok, p_note) { const path = await rpc<string | null>('admin_decide_proof', { p_proof, p_ok, p_note: p_note ?? null }); if (path) await sb.storage.from('proofs').remove([path]) },
     ban: (p_user, p_on) => rpc('admin_ban', { p_user, p_on }),
     closeReport: (p_report) => rpc('admin_close_report', { p_report }),
-    async site() { return (await ok(sb.from('site').select('examples,operator,operator_id,operator_address,operator_email').single())) as Site },
+    write: (l) => rpc('write_letter', { p_topic: l.topic, p_name: l.name, p_email: l.email, p_body: l.body, p_page: l.page ?? null }),
+    async letters() { return (await ok(sb.from('letters').select('id,topic,name,email,body,page,created_at').is('done_at', null).order('created_at', { ascending: false }).limit(200))) as Letter[] },
+    closeLetter: (p_letter) => rpc('admin_close_letter', { p_letter }),
+    async site() { return (await ok(sb.from('site').select('operator,operator_id,operator_address,operator_email').single())) as Site },
     async saveSite(s) { await ok(sb.from('site').update({ ...s, updated_at: new Date().toISOString() }).eq('id', true).select('id')) },
   }
 }

@@ -6,7 +6,8 @@
   "description": "Вход Б: квартири под наем направо от хазяина. Без посредник, без комисион.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/prerender.mjs",
+    "gotovi": "node scripts/gotovi.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/gotovi.mjs dist",
     "build:demo": "tsc --noEmit && vite build --mode demo",
     "publish:site": "node scripts/publish.mjs",
     "preview": "vite preview",
@@ -14,9 +15,6 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@fontsource-variable/caveat": "^6.0.0",
-    "@fontsource-variable/sofia-sans": "^5.3.1",
-    "@fontsource-variable/sofia-sans-extra-condensed": "^5.3.1",
     "@supabase/supabase-js": "^2.121.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",

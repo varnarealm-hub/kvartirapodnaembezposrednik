@@ -28,6 +28,10 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
+      - name: Готовите страници отговарят ли на кода
+        run: |
+          npm run gotovi
+          test -z "$(git status --porcelain)" || echo "::warning::Готовите страници са по-стари от кода. Пусни npm run gotovi и качи промените."
       - run: npm run build
 
   navan:

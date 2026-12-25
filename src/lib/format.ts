@@ -23,6 +23,8 @@ export function day(d: Date, now = new Date()) {
   const k = daysBetween(now, d)
   return d.getFullYear() === now.getFullYear() || (k > 0 && k < 200) ? base : `${base} ${d.getFullYear()}`
 }
+/** Винаги с годината: „25 декември 2026 г.“ */
+export const fullDay = (s: string) => { const d = fromYmd(s); return `${d.getDate()} ${M[d.getMonth()]} ${d.getFullYear()} г.` }
 export function dayNamed(d: Date, now = new Date()) {
   const k = daysBetween(now, d)
   if (k === 0) return 'днес'

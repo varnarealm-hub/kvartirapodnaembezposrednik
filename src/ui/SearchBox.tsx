@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useEffect, useId, useRef, useState } from 'react'
+import { useHref, useNavigate } from 'react-router'
 import { one } from '../api/source'
 import { asCode, parse, queryLabel, type Query } from '../lib/parse'
 import { listingUrl, queryPath } from '../lib/slug'
@@ -9,7 +9,10 @@ export function SearchBox({ start = '', prefer, onQuery, big }: { start?: string
   const [v, setV] = useState(start)
   const id = useId()
   const nav = useNavigate()
-  useEffect(() => setV(start), [start])
+  // адресът и името на полето са за случая, в който човекът натисне „Търси“, преди приложението да е тук
+  const action = useHref('/tarsi')
+  const was = useRef(start)
+  useEffect(() => { if (was.current !== start) { was.current = start; setV(start) } }, [start])
   const go = async (text: string) => {
     // код от листче на вратата води право при обявата
     const code = asCode(text)
@@ -21,10 +24,10 @@ export function SearchBox({ start = '', prefer, onQuery, big }: { start?: string
   const live = v.trim() ? parse(v, new Date(), prefer) : null
   const label = live && Object.keys(live.query).length ? queryLabel(live.query) : ''
   return (
-    <form className={'searchbox' + (big ? ' big' : '')} role="search" onSubmit={(e) => { e.preventDefault(); void go(v) }}>
+    <form className={'searchbox' + (big ? ' big' : '')} role="search" action={action} onSubmit={(e) => { e.preventDefault(); void go(v) }}>
       <label htmlFor={id} className="vh">Какво търсиш</label>
       <Icon name="search" />
-      <input id={id} value={v} onChange={(e) => setV(e.target.value)} placeholder="двустаен в Чайка до 550, с куче" autoComplete="off" autoCapitalize="none" enterKeyHint="search" spellCheck={false} />
+      <input id={id} name="kazano" value={v} onChange={(e) => setV(e.target.value)} placeholder="двустаен в Чайка до 550, с куче" autoComplete="off" autoCapitalize="none" enterKeyHint="search" spellCheck={false} />
       {v && <button type="button" className="icon-btn" aria-label="Изчисти" onClick={() => { setV(''); if (onQuery) onQuery({}, []) }}><Icon name="close" /></button>}
       <button className="btn" type="submit">Търси</button>
       {big && label && <p className="understood" aria-live="polite">Разбрах: {label}</p>}

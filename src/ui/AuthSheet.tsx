@@ -40,7 +40,7 @@ export function AuthForm({ start = 'in' }: { start?: 'in' | 'up' }) {
       {mode !== 'forgot' && <Field id="a-pass" label="Парола" hint={mode === 'up' ? 'Поне 8 знака.' : undefined}><input id="a-pass" className="in" type="password" autoComplete={mode === 'up' ? 'new-password' : 'current-password'} value={f.password} onChange={set('password')} /></Field>}
       {err && <p className="err" role="alert">{err}</p>}
       <button className="btn lg wide" disabled={busy}>{mode === 'in' ? 'Влез' : mode === 'up' ? 'Направи профил' : 'Прати ми линк'}</button>
-      {mode === 'up' && <p className="small soft">С профила приемаш <Link to="/usloviya">условията</Link> и <Link to="/poveritelnost">как пазим данните ти</Link>.</p>}
+      {mode === 'up' && <p className="small soft">С профила приемаш <Link to="/obshi-usloviya">условията</Link> и <Link to="/politika-za-poveritelnost">как пазим данните ти</Link>.</p>}
       {mode === 'in' && <button type="button" className="link small" onClick={() => setMode('forgot')}>Забравена парола</button>}
       {mode === 'forgot' && <button type="button" className="link small" onClick={() => setMode('in')}>Обратно към входа</button>}
     </form>

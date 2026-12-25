@@ -1,0 +1,676 @@
+[
+ {
+  "slug": "skriti-taksi-i-komisioni",
+  "title": "Комисион и скрити такси при наем: какво плащаш първия ден",
+  "seo": "Комисион при наем: колко е и кой го плаща",
+  "description": "Колко е комисионът при наем, кой го плаща и кои такси изскачат накрая. Сметка за първия ден с агенция и без посредник.",
+  "category": "pari",
+  "art": "moneti",
+  "brief": [
+   "Обичайният комисион е около един месечен наем. Законът не определя размера, определя го договорът с агенцията.",
+   "Без договор и без подпис комисион не дължиш за това, че някой ти е отключил вратата.",
+   "При наем 520 € разликата в първия ден е цели 520 €."
+  ],
+  "sources": [
+   {
+    "name": "Innovires: договор за наем, депозит и практика",
+    "url": "https://www.innovires.com/blog/dogovor-za-naem.html"
+   },
+   {
+    "name": "pravatami.bg: какви правила важат за брокерите",
+    "url": "https://www.pravatami.bg/s/16530"
+   },
+   {
+    "name": "Scaladi: обявената регулация за брокерите, декември 2026",
+    "url": "https://scaladi.com/bg/news/upravlyavashtite-obyaviha-regulatsiya-za-brokerite-na-imoti-registar-profesionalna-otgovornost-i-tavan-na-komisionite-kakvo-se-znae-i-kakvo-oshte-ne-510"
+   }
+  ],
+  "related": [
+   "kak-da-razpoznam-broker",
+   "depozit-pri-naem",
+   "ot-ogled-do-dogovor"
+  ],
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "ogled-na-kvartira",
+  "title": "Оглед на квартира: 24 неща, които да провериш и попиташ",
+  "seo": "Какво да гледам при оглед на квартира под наем: списък",
+  "description": "Списък за оглед на квартира под наем: вода, ток, влага, шум, отопление, вход и въпроси към хазяина. Отваряш го на телефона и отмяташ.",
+  "category": "naemateli",
+  "art": "lupa",
+  "brief": [
+   "Иди на дневна светлина и пак мини вечер, без да се качваш.",
+   "Влагата се познава по ъглите зад мебелите, не по средата на стената.",
+   "Питай за сметката през януари, не за средната."
+  ],
+  "sources": [
+   {
+    "name": "ЗЗД, чл. 230: в какво състояние се предава жилището",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   }
+  ],
+  "related": [
+   "ot-ogled-do-dogovor",
+   "kak-da-razpoznam-broker",
+   "izmami-s-kvartiri"
+  ],
+  "tool": {
+   "to": "/dokumenti/priemo-predavatelen-protokol",
+   "title": "Приемо-предавателен протокол",
+   "text": "За деня, в който взимаш ключа."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "dogovor-za-naem-kakvo-da-ima",
+  "title": "Договор за наем: какво трябва да има в него и кога се заверява",
+  "seo": "Договор за наем на апартамент: какво да съдържа",
+  "description": "Дванайсет точки, които не бива да липсват, трябва ли нотариус, кога се вписва договорът и кои клаузи да не подписваш.",
+  "category": "dokumenti",
+  "art": "dogovor",
+  "brief": [
+   "Писменият договор пази и двамата. Устният важи, но се доказва трудно.",
+   "Нотариус не е задължителен. Полезен е за дълъг срок и голям наем.",
+   "Максималният срок е десет години."
+  ],
+  "sources": [
+   {
+    "name": "ЗЗД, чл. 228 до 239",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   },
+   {
+    "name": "Innovires: клаузи в договора за наем, 2026",
+    "url": "https://www.innovires.com/blog/dogovor-za-naem.html"
+   },
+   {
+    "name": "Адв. Мартин Костов: устен договор и доказване",
+    "url": "https://martinkostov.bg/publikacii/naematel-ne-plashta-ne-osvobozhdava-imota/"
+   }
+  ],
+  "related": [
+   "ot-ogled-do-dogovor",
+   "predizvestie-i-prekratyavane",
+   "prava-na-naematelya"
+  ],
+  "tool": {
+   "to": "/dogovor",
+   "title": "Попълни договора си",
+   "text": "Безплатно, без регистрация, готов за печат."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "depozit-pri-naem",
+  "title": "Депозит при наем: колко е нормално и кога се връща",
+  "seo": "Депозит при наем: колко е, кога и как се връща",
+  "description": "Колко депозит е нормален, какво може да се удържи от него, кога се връща и какво да направиш, ако хазяинът го задържи.",
+  "category": "pari",
+  "art": "kasichka",
+  "brief": [
+   "Законът не определя размер. Обичайно е един наем, при скъпо обзавеждане два.",
+   "Удържа се за доказани щети и неплатени сметки, не за нормално износване.",
+   "Срокът за връщане се пише в договора. Две до четири седмици е честно."
+  ],
+  "sources": [
+   {
+    "name": "Innovires: депозит, колко и как",
+    "url": "https://www.innovires.com/blog/dogovor-za-naem.html"
+   },
+   {
+    "name": "ЗЗД, чл. 231 и чл. 233",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   }
+  ],
+  "related": [
+   "prava-na-naematelya",
+   "ot-ogled-do-dogovor",
+   "predizvestie-i-prekratyavane"
+  ],
+  "tool": {
+   "to": "/dokumenti/priemo-predavatelen-protokol",
+   "title": "Приемо-предавателен протокол",
+   "text": "Без него депозитът е дума срещу дума."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "izmami-s-kvartiri",
+  "title": "Измами с квартири под наем: как да ги познаеш навреме",
+  "seo": "Измами с квартири под наем: фалшиви обяви и капаро",
+  "description": "Четирите най-чести схеми, как звучат и какво да направиш, ако вече си превел пари. Едно правило, което спира почти всички.",
+  "category": "proverka",
+  "art": "kuka",
+  "brief": [
+   "Не превеждай пари, преди да си влязъл в квартирата с човека, който я дава.",
+   "„В чужбина съм, ключът идва по куриер“ е измама. Винаги.",
+   "Ако вече си платил, обади се на банката си веднага, после в полицията."
+  ],
+  "sources": [
+   {
+    "name": "ГДБОП за схемата с 27 пострадали, 2026",
+    "url": "https://radio999bg.com/bylgariya/gdbop-razkri-izmama-otdavane-vakantsionni-imoti-pod-naem"
+   },
+   {
+    "name": "Scaladi: измами с жилища под наем",
+    "url": "https://scaladi.com/bg/news/izmami-s-zhilishta-pod-naem-falshivi-obyavi-kaparo-predi-ogled-i-naemodateli-koito-ne-sa-sobstvenitsi-kak-da-se-predpazite-193"
+   }
+  ],
+  "related": [
+   "kak-da-razpoznam-broker",
+   "ogled-na-kvartira",
+   "ot-ogled-do-dogovor"
+  ],
+  "tool": {
+   "to": "/dokumenti/razpiska",
+   "title": "Разписка за капаро",
+   "text": "Ако давате капаро след огледа, нека е срещу подпис."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "kak-da-razpoznam-broker",
+  "title": "Как да познаеш брокер, който се прави на собственик",
+  "seo": "Как да разпознаеш брокер от собственик по обявата",
+  "description": "Девет знака в обявата и пет въпроса по телефона, които показват дали говориш със собственик или с брокер. И как се проверява собствеността.",
+  "category": "proverka",
+  "art": "lupa",
+  "brief": [
+   "Един телефон в много обяви, чужди снимки и „наш имот“ са най-честите знаци.",
+   "Собственикът знае дребните неща: кога е правен ремонт, кой е съседът, колко излиза токът през януари.",
+   "Преди подпис поискай да видиш документ за собственост и лична карта. Това е нормално и за двамата."
+  ],
+  "sources": [
+   {
+    "name": "pravatami.bg: какви правила важат за брокерите",
+    "url": "https://www.pravatami.bg/s/16530"
+   },
+   {
+    "name": "Scaladi: измами с жилища под наем",
+    "url": "https://scaladi.com/bg/news/izmami-s-zhilishta-pod-naem-falshivi-obyavi-kaparo-predi-ogled-i-naemodateli-koito-ne-sa-sobstvenitsi-kak-da-se-predpazite-193"
+   }
+  ],
+  "related": [
+   "skriti-taksi-i-komisioni",
+   "izmami-s-kvartiri",
+   "ogled-na-kvartira"
+  ],
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "ot-ogled-do-dogovor",
+  "title": "От оглед до договор: седем стъпки, без да изгубиш капарото",
+  "seo": "Наемане на квартира стъпка по стъпка: от оглед до договор",
+  "description": "Какво се прави от първото обаждане до ключа: оглед, документи, капаро, договор, протокол, адресна регистрация. С готови образци.",
+  "category": "naemateli",
+  "art": "klyuch",
+  "brief": [
+   "Пари се дават след оглед и срещу подпис, никога преди това.",
+   "Протоколът със снимки пази депозита ти повече от всяка клауза.",
+   "Адресът се заявява в общината в срок 30 дни."
+  ],
+  "sources": [
+   {
+    "name": "ЗЗД, чл. 228 до 238",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   },
+   {
+    "name": "ЗУЕС, чл. 7: книга на етажната собственост",
+    "url": "https://gpk.caselaw.bg/norms/zues-7/"
+   },
+   {
+    "name": "Тук е информация: адресна регистрация",
+    "url": "https://xn--80ajjbgogisolq4a1k.xn--90ae/dokumenti/adresna-registratsiya/"
+   }
+  ],
+  "related": [
+   "ogled-na-kvartira",
+   "dogovor-za-naem-kakvo-da-ima",
+   "depozit-pri-naem"
+  ],
+  "tool": {
+   "to": "/dokumenti/priemo-predavatelen-protokol",
+   "title": "Приемо-предавателен протокол",
+   "text": "Попълваш го на телефона, докато обикаляте стаите."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "prava-na-naematelya",
+  "title": "Кой какво поправя под наем: права на наемателя и на собственика",
+  "seo": "Права на наемателя: кой плаща ремонта и повредите",
+  "description": "Кой плаща за бойлер, пералня, теч и крушка, кога хазяинът може да влиза и какво можеш да искаш, ако не поправя. По Закона за задълженията и договорите.",
+  "category": "naemateli",
+  "art": "kran",
+  "brief": [
+   "Дребното от ежедневно ползване е за наемателя. Останалото е за собственика, освен ако ти не си го счупил.",
+   "Ако собственикът не поправя, можеш да поправиш ти и да приспаднеш разумната сума от наема.",
+   "Каквото е записано в договора, спестява спора."
+  ],
+  "sources": [
+   {
+    "name": "ЗЗД, чл. 230 до 235",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   },
+   {
+    "name": "Innovires: задължения на двете страни",
+    "url": "https://www.innovires.com/blog/dogovor-za-naem.html"
+   }
+  ],
+  "related": [
+   "depozit-pri-naem",
+   "dogovor-za-naem-kakvo-da-ima",
+   "taksa-vhod-i-domova-kniga"
+  ],
+  "tool": {
+   "to": "/dogovor",
+   "title": "Договор за наем",
+   "text": "С ясно кой какво поправя и кой какво плаща."
+  },
+  "checked": "2026-12-25",
+  "minutes": 3
+ },
+ {
+  "slug": "adresna-registratsia-pod-naem",
+  "title": "Адресна регистрация под наем: документи, срок и съгласие на собственика",
+  "seo": "Адресна регистрация под наем: документи и съгласие",
+  "description": "Как се сменя настоящ адрес, когато живееш под наем: къде се ходи, какво се носи, как собственикът дава съгласие и какво рискува той.",
+  "category": "dokumenti",
+  "art": "kutiya",
+  "brief": [
+   "Смяната на настоящ адрес се заявява в срок 30 дни, в общината или района по новия адрес.",
+   "Носиш лична карта, договора за наем и писмено съгласие на собственика.",
+   "Собственикът подписва пред служителя или с нотариална заверка. Регистрацията не ти дава права върху жилището."
+  ],
+  "sources": [
+   {
+    "name": "Тук е информация: адресна регистрация",
+    "url": "https://xn--80ajjbgogisolq4a1k.xn--90ae/dokumenti/adresna-registratsiya/"
+   },
+   {
+    "name": "Община Варна: удостоверение за настоящ адрес",
+    "url": "https://www.varna.bg/bg/647"
+   },
+   {
+    "name": "в. „Сега“: декларация от собственика",
+    "url": "https://www.segabg.com/node/191732"
+   }
+  ],
+  "related": [
+   "ot-ogled-do-dogovor",
+   "taksa-vhod-i-domova-kniga",
+   "dogovor-za-naem-kakvo-da-ima"
+  ],
+  "tool": {
+   "to": "/dokumenti/saglasie-adresna-registratsia",
+   "title": "Съгласие за адресна регистрация",
+   "text": "Текст за собственика, готов за печат."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "predizvestie-i-prekratyavane",
+  "title": "Прекратяване на договор за наем: предизвестие, срокове и образец",
+  "seo": "Прекратяване на договор за наем: предизвестие и срок",
+  "description": "Колко е предизвестието при безсрочен и при срочен договор, как се напуска по-рано, какво става при продажба на жилището. С образец за печат.",
+  "category": "dokumenti",
+  "art": "kalendar",
+  "brief": [
+   "Безсрочен договор се прекратява с едномесечно предизвестие, без да казваш причина.",
+   "Срочният свършва на датата си. По-рано се излиза само ако договорът го позволява или се разберете.",
+   "Ако останеш след края и никой не възрази, договорът става безсрочен."
+  ],
+  "sources": [
+   {
+    "name": "ЗЗД, чл. 236 до 238",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   },
+   {
+    "name": "Адв. Мартин Костов: кога договорът е прекратен",
+    "url": "https://martinkostov.bg/publikacii/naematel-ne-plashta-ne-osvobozhdava-imota/"
+   },
+   {
+    "name": "Scaladi: законните стъпки при неплащане",
+    "url": "https://scaladi.com/bg/news/naematelyat-ne-plashta-ili-ne-napuska-zakonnite-stapki-na-naemodatelya-81"
+   }
+  ],
+  "related": [
+   "depozit-pri-naem",
+   "naematel-ne-plashta",
+   "dogovor-za-naem-kakvo-da-ima"
+  ],
+  "tool": {
+   "to": "/dokumenti/predizvestie",
+   "title": "Предизвестие за прекратяване",
+   "text": "Избираш случая и текстът се пише сам."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "naemodatel-bez-agencia",
+  "title": "Как да дадеш квартира под наем без агенция",
+  "seo": "Как да дам апартамент под наем без посредник",
+  "description": "Цена, снимки, обява, огледи, избор на наемател, договор и данък. Целият път за собственика, без агенция и без комисион.",
+  "category": "hazyai",
+  "art": "afish",
+  "brief": [
+   "Сложи цена по обявите в квартала, не по кредита си.",
+   "Десет честни снимки спестяват двайсет излишни огледа.",
+   "Наемът се декларира. Данъкът е 9% от получения наем."
+  ],
+  "sources": [
+   {
+    "name": "Наръчник на НАП по ЗДДФЛ, 2026, фиш IV.3",
+    "url": "https://kik-info.com/danatsi/naruchnik-zddfl/v/2026/FISH-IV.3.php"
+   },
+   {
+    "name": "ЗЗД, чл. 230 до 238",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   },
+   {
+    "name": "alo.bg: обичайни наеми по градове",
+    "url": "https://www.alo.bg/sredni_ceni/imoti-naemi/apartamenti/"
+   }
+  ],
+  "related": [
+   "danak-naem",
+   "naematel-ne-plashta",
+   "dogovor-za-naem-kakvo-da-ima"
+  ],
+  "tool": {
+   "to": "/pusni",
+   "title": "Пусни обява",
+   "text": "Шест кратки стъпки. Телефонът ти не се вижда."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "danak-naem",
+  "title": "Данък върху наема: колко е, кога се плаща и как се декларира",
+  "seo": "Данък наем 2026: колко е, срокове и декларация",
+  "description": "Данъкът върху наема за физически лица е 9% от получената сума. Срокове по тримесечия, декларация по чл. 55 и годишна декларация, с примери в евро.",
+  "category": "hazyai",
+  "art": "kalkulator",
+  "brief": [
+   "Плащаш 9% от получения наем: махаш 10% разходи и върху остатъка дължиш 10%.",
+   "Внася се до 30 април, 31 юли и 31 октомври. За последното тримесечие се изравнява с годишната декларация.",
+   "Ако наемателят е фирма, данъка го удържа и внася тя."
+  ],
+  "sources": [
+   {
+    "name": "Наръчник на НАП по ЗДДФЛ, 2026, фиш IV.3: авансово облагане на наем",
+    "url": "https://kik-info.com/danatsi/naruchnik-zddfl/v/2026/FISH-IV.3.php"
+   },
+   {
+    "name": "Innovires: данък върху доходите от наем, 2026",
+    "url": "https://www.innovires.com/blog/danak-naem.html"
+   }
+  ],
+  "related": [
+   "naemodatel-bez-agencia",
+   "naematel-ne-plashta",
+   "dogovor-za-naem-kakvo-da-ima"
+  ],
+  "tool": {
+   "to": "/kalkulatori/danak-naem",
+   "title": "Калкулатор за данък наем",
+   "text": "Пишеш наема и виждаш какво се внася и до коя дата."
+  },
+  "checked": "2026-12-25",
+  "minutes": 3
+ },
+ {
+  "slug": "naematel-ne-plashta",
+  "title": "Наемателят не плаща: какво може и какво не може хазяинът",
+  "seo": "Наемател не плаща или не напуска: законният ред",
+  "description": "Стъпките при неплатен наем: покана, разваляне, съд, съдебен изпълнител. И защо смяната на патрона е най-скъпата грешка.",
+  "category": "hazyai",
+  "art": "patron",
+  "brief": [
+   "Не сменяй патрона и не спирай тока. Това е самоуправство и отговаряш ти.",
+   "Първо писмена покана със срок, после разваляне, после съд.",
+   "Договор с нотариална заверка на подписите ускорява събирането на парите."
+  ],
+  "sources": [
+   {
+    "name": "Scaladi: законните стъпки, проверено октомври 2026",
+    "url": "https://scaladi.com/bg/news/naematelyat-ne-plashta-ili-ne-napuska-zakonnite-stapki-na-naemodatelya-81"
+   },
+   {
+    "name": "Smarter Facility: извеждане на наемател",
+    "url": "https://smarter-facility.com/bg/blog/izvezhdane-naematel"
+   },
+   {
+    "name": "Адв. Валентина Каменарска",
+    "url": "https://vkamenarska.com/naematel-ne-plashta/"
+   }
+  ],
+  "related": [
+   "predizvestie-i-prekratyavane",
+   "dogovor-za-naem-kakvo-da-ima",
+   "danak-naem"
+  ],
+  "tool": {
+   "to": "/dokumenti/predizvestie",
+   "title": "Покана за плащане и предизвестие",
+   "text": "С готов текст за неплатен наем."
+  },
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "kvartira-za-studenti",
+  "title": "Квартира за студенти: кога да търсиш, колко струва и какво да подпишеш",
+  "seo": "Квартири за студенти: цени по градове и съвети",
+  "description": "Обичайни наеми за едностаен в студентските градове, кога да започнеш, как се дели наемът със съквартиранти и кой подписва договора.",
+  "category": "naemateli",
+  "art": "rakzak",
+  "brief": [
+   "Започни през юли. В края на септември избираш от каквото е останало.",
+   "Всички, които живеят, се подписват. Иначе един отговаря за останалите.",
+   "Питай какво става през лятото: плащаш ли, пазиш ли стаята, освобождаваш ли я."
+  ],
+  "sources": [
+   {
+    "name": "alo.bg: обичайни наеми по градове, 25.12.2026",
+    "url": "https://www.alo.bg/sredni_ceni/imoti-naemi/apartamenti/"
+   },
+   {
+    "name": "ЗЗД, чл. 229 до 238",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   }
+  ],
+  "related": [
+   "staya-i-sakvartiranti",
+   "izmami-s-kvartiri",
+   "ogled-na-kvartira"
+  ],
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "staya-i-sakvartiranti",
+  "title": "Стая под наем и съквартиранти: как да се разберете от началото",
+  "seo": "Стая под наем и съквартирант: правила и договор",
+  "description": "Кога стаята е по-добра от квартира, как се делят наемът и сметките, кой подписва и какво става, когато някой се изнесе.",
+  "category": "naemateli",
+  "art": "chaynik",
+  "brief": [
+   "Питай кой ти дава стаята: собственикът или друг наемател. Правилата са различни.",
+   "Наемът се дели по стаи, сметките по хора.",
+   "Уговорете още сега какво става, когато един си тръгне."
+  ],
+  "sources": [
+   {
+    "name": "ЗЗД, чл. 234: преотдаване",
+    "url": "https://knezha-rs.justice.bg/upload/21445/ZAKON_za_zadyljeniqta_i_dogovorite.pdf"
+   },
+   {
+    "name": "alo.bg: обичайни наеми по градове",
+    "url": "https://www.alo.bg/sredni_ceni/imoti-naemi/apartamenti/"
+   }
+  ],
+  "related": [
+   "kvartira-za-studenti",
+   "prava-na-naematelya",
+   "taksa-vhod-i-domova-kniga"
+  ],
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "kuche-ili-kotka-pod-naem",
+  "title": "Квартира с куче или котка: как да убедиш хазяина",
+  "seo": "Квартира под наем с домашен любимец: куче или котка",
+  "description": "Какво да кажеш при обаждането, как се урежда в договора, колко се плаща за куче във входа и какво да предложиш вместо спор.",
+  "category": "naemateli",
+  "art": "kotka",
+  "brief": [
+   "Кажи за животното в първото изречение. Скритото куче разваля договори.",
+   "Уговорете го писмено: кое животно, кой плаща щетите, какъв е депозитът.",
+   "За куче, което се извежда, във входа се плаща като за още един човек."
+  ],
+  "sources": [
+   {
+    "name": "ЗУЕС, чл. 51, ал. 7: разходи за животни, които се извеждат",
+    "url": "https://gpk.caselaw.bg/norms/zues-51/"
+   },
+   {
+    "name": "ЗУЕС, чл. 7: книга на етажната собственост",
+    "url": "https://gpk.caselaw.bg/norms/zues-7/"
+   }
+  ],
+  "related": [
+   "depozit-pri-naem",
+   "taksa-vhod-i-domova-kniga",
+   "prava-na-naematelya"
+  ],
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "taksa-vhod-i-domova-kniga",
+  "title": "Такса вход и домова книга: какво плаща наемателят и какво собственикът",
+  "seo": "Такса вход за наематели и книга на етажната собственост",
+  "description": "Наемателят плаща текущите разходи, собственикът ремонтите. Колко се плаща за деца, при отсъствие и за куче, и кой подава декларацията за книгата.",
+  "category": "dokumenti",
+  "art": "stalbi",
+  "brief": [
+   "Таксата се смята на човек, не на апартамент и не на етаж.",
+   "Наемателят плаща поддръжката, собственикът ремонта и фонда за ремонти.",
+   "Собственикът подава декларация за книгата в срок 15 дни, след като даде жилището."
+  ],
+  "sources": [
+   {
+    "name": "ЗУЕС, чл. 51: разходи за управление и поддържане",
+    "url": "https://gpk.caselaw.bg/norms/zues-51/"
+   },
+   {
+    "name": "ЗУЕС, чл. 7: книга на етажната собственост",
+    "url": "https://gpk.caselaw.bg/norms/zues-7/"
+   },
+   {
+    "name": "Innovires: кой какво плаща в етажната собственост",
+    "url": "https://www.innovires.com/blog/etazhna-sobstvenost.html"
+   }
+  ],
+  "related": [
+   "prava-na-naematelya",
+   "adresna-registratsia-pod-naem",
+   "kuche-ili-kotka-pod-naem"
+  ],
+  "checked": "2026-12-25",
+  "minutes": 2
+ },
+ {
+  "slug": "kvartali-na-sofia",
+  "title": "Къде да живееш в София: кварталите и колко струва всеки",
+  "seo": "Квартали в София за живеене под наем: цени",
+  "description": "Кой квартал в София е за студенти, кой е до метро, кой е по-тих и колко е двустайният във всеки. С числа от 25 декември 2026 г.",
+  "category": "gradove",
+  "art": "blok",
+  "brief": [
+   "Двустаен е около 500 € в Красна поляна и около 700 € в Оборище.",
+   "Първо избери линия на метрото, после квартал.",
+   "Огледай в осем сутринта. Тогава кварталът казва истината за пътя."
+  ],
+  "sources": [
+   {
+    "name": "alo.bg: наеми в София по квартали, 25.12.2026",
+    "url": "https://www.alo.bg/sredni_ceni/imoti-naemi/apartamenti/?region_id=22&location_ids=4342"
+   }
+  ],
+  "related": [
+   "ogled-na-kvartira",
+   "kvartira-za-studenti",
+   "izmami-s-kvartiri"
+  ],
+  "city": "sofia",
+  "checked": "2026-12-25",
+  "minutes": 3
+ },
+ {
+  "slug": "kvartali-na-varna",
+  "title": "Къде да живееш във Варна: кварталите, цените и лятото",
+  "seo": "Квартали във Варна за живеене под наем: цени",
+  "description": "Чайка, Левски, Бриз, Възраждане, Аспарухово: за кого е кой квартал във Варна, колко е двустайният във всеки и какво става през лятото.",
+  "category": "gradove",
+  "art": "chayka",
+  "brief": [
+   "Двустаен е около 450 € във Възраждане и около 650 € в Чайка.",
+   "Левски е средата: близо до морето и под средната цена за града.",
+   "Питай за юли и август, преди да питаш за климатика."
+  ],
+  "sources": [
+   {
+    "name": "alo.bg: наеми във Варна по квартали, 25.12.2026",
+    "url": "https://www.alo.bg/sredni_ceni/imoti-naemi/apartamenti/?region_id=3&location_ids=554"
+   }
+  ],
+  "related": [
+   "ogled-na-kvartira",
+   "kvartira-za-studenti",
+   "staya-i-sakvartiranti"
+  ],
+  "city": "varna",
+  "checked": "2026-12-25",
+  "minutes": 3
+ },
+ {
+  "slug": "kvartali-na-plovdiv",
+  "title": "Къде да живееш в Пловдив: Тракия, Кършияка или под тепетата",
+  "seo": "Квартали в Пловдив за живеене под наем: цени",
+  "description": "Колко е двустайният в Тракия, Кършияка, Кючук Париж и центъра на Пловдив, къде търсят студентите и какво да провериш в старите къщи.",
+  "category": "gradove",
+  "art": "tepe",
+  "brief": [
+   "Двустаен е около 400 € в Кючук Париж и около 550 € в центъра.",
+   "Кършияка е за хората, които искат да ходят до центъра пеша, без да плащат за него.",
+   "Лятото е дълго: изложението е по-важно от етажа."
+  ],
+  "sources": [
+   {
+    "name": "alo.bg: наеми в Пловдив по квартали, 25.12.2026",
+    "url": "https://www.alo.bg/sredni_ceni/imoti-naemi/apartamenti/?region_id=16&location_ids=3333"
+   }
+  ],
+  "related": [
+   "ogled-na-kvartira",
+   "kvartira-za-studenti",
+   "taksa-vhod-i-domova-kniga"
+  ],
+  "city": "plovdiv",
+  "checked": "2026-12-25",
+  "minutes": 3
+ }
+]

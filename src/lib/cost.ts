@@ -1,4 +1,5 @@
 import type { Listing } from '../api/types'
+import { RENTS, RENTS_AS_OF, RENTS_SOURCE } from '../data/naemi'
 
 /** Дял на зимното отопление по месеци. 1 е най-студеният месец, 0 е лятото. */
 const COLD = [1, 0.92, 0.68, 0.3, 0.06, 0, 0, 0, 0.05, 0.34, 0.7, 0.95]
@@ -27,5 +28,6 @@ export function m2Verdict(eurM2: number, cityM2: number) {
   if (r <= 1.18) return { key: 'mid' as const, text: 'Около средната за града' }
   return { key: 'high' as const, text: 'Над средната за града' }
 }
-export const CITY_M2: Record<string, number> = { София: 9.6, Варна: 8.8, Бургас: 8.3, Пловдив: 7.4, Русе: 6.3 }
-export const CITY_M2_NOTE = 'Средни наеми по обявите в alo.bg към 23.10.2026'
+/** Обичайна цена на квадрат по градове; числата и датата са в data/naemi.ts */
+export const CITY_M2: Record<string, number> = Object.fromEntries(Object.entries(RENTS).map(([k, v]) => [k, v.m2]))
+export const CITY_M2_NOTE = `Обичайни наеми по обявите в ${RENTS_SOURCE.name} към ${RENTS_AS_OF.split('-').reverse().join('.')}`

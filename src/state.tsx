@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api } from './api'
 import { errorText, type Me, type Notice, type Topic } from './api/types'
 
@@ -39,7 +39,9 @@ export function AppState({ children }: { children: ReactNode }) {
   const [tick, setTick] = useState<Record<Topic, number>>({ rings: 0, messages: 0, notices: 0, session: 0 })
   const [toasts, setToasts] = useState<Toast[]>([])
   const [gate, setGate] = useState<{ why: string } | null>(null)
-  const [night, setNightState] = useState(readTheme)
+  // страницата идва нарисувана за през деня; какво е избрал човекът научаваме веднага след това
+  const [chosen, setNightState] = useState<boolean | null>(null)
+  const night = !!chosen
   const after = useRef<(() => void) | undefined>(undefined)
 
   const toast = useCallback<State['toast']>((text, o) => {
@@ -71,7 +73,8 @@ export function AppState({ children }: { children: ReactNode }) {
     o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     return () => o.disconnect()
   }, [])
-  useEffect(() => { document.documentElement.dataset.theme = night ? 'dark' : 'light'; document.querySelector('meta[name=theme-color]')?.setAttribute('content', night ? '#1d0817' : '#fba9b8') }, [night])
+  useLayoutEffect(() => setNightState(readTheme()), [])
+  useEffect(() => { if (chosen === null) return; document.documentElement.dataset.theme = night ? 'dark' : 'light'; document.querySelector('meta[name=theme-color]')?.setAttribute('content', night ? '#1d0817' : '#fba9b8') }, [chosen, night])
 
   const setNight = useCallback((v: boolean) => { setNightState(v); try { localStorage.setItem('vhodb-lampa', v ? 'night' : 'day') } catch { /* без памет */ } }, [])
   const needMe = useCallback((why: string, then?: () => void) => { if (me) return true; after.current = then; setGate({ why }); return false }, [me])

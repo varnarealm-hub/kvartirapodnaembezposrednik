@@ -25,7 +25,7 @@ export function useWidth<T extends HTMLElement>() {
 }
 
 /** Фасадата: всеки светнал прозорец е истинска обява от списъка. */
-export function Facade({ listings, seed = 11, minFloors = 2 }: { listings: Listing[]; seed?: number; minFloors?: number }) {
+export function Facade({ listings, seed = 11, minFloors = 2, invite = false }: { listings: Listing[]; seed?: number; minFloors?: number; invite?: boolean }) {
   const [ref, { w, h }] = useWidth<HTMLDivElement>()
   const nav = useNavigate()
   const [tip, setTip] = useState<{ l: Listing; x: number; y: number; below: boolean } | null>(null)
@@ -43,8 +43,10 @@ export function Facade({ listings, seed = 11, minFloors = 2 }: { listings: Listi
     const lit: Record<number, string> = {}
     listings.slice(0, Math.floor(total * 0.42)).forEach((l, i) => { lit[order[i]!] = l.id })
     void r
+    // няма обяви: един прозорец свети и кани първия
+    if (invite) lit[order.find((i) => i >= cols && i < total - cols) ?? order[0]!] = '+'
     return { ...facade({ cols, floors, seed, lit }), cell }
-  }, [w, h, listings, seed, minFloors])
+  }, [w, h, listings, seed, minFloors, invite])
 
   const over = (t: EventTarget) => (t as Element).closest?.('[data-l]')
   const show = (g: Element | null | undefined) => {
@@ -60,7 +62,7 @@ export function Facade({ listings, seed = 11, minFloors = 2 }: { listings: Listi
       {art && (
         <svg viewBox={`0 0 ${art.w} ${art.h}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true"
           onPointerMove={(e) => { if (e.pointerType === 'mouse') show(over(e.target)) }}
-          onClick={(e) => { const g = over(e.target); const l = g && byId.get(g.getAttribute('data-l')!); if (!l) return setTip(null); if (matchMedia('(hover: hover)').matches || tip?.l.id === l.id) nav(listingUrl(l)); else show(g) }}
+          onClick={(e) => { const g = over(e.target); if (g?.getAttribute('data-l') === '+') return void nav('/pusni'); const l = g && byId.get(g.getAttribute('data-l')!); if (!l) return setTip(null); if (matchMedia('(hover: hover)').matches || tip?.l.id === l.id) nav(listingUrl(l)); else show(g) }}
           dangerouslySetInnerHTML={{ __html: art.svg }} />
       )}
       {tip && (

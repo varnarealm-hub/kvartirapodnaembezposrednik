@@ -1,4 +1,6 @@
 /* Стиловете на сайта. Редът има значение: стойностите, основата, отделните части. */
+@import './styles/fonts.css';
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/app.css';
+@import './styles/pages.css';

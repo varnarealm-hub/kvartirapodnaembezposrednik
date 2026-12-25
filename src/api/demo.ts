@@ -3,7 +3,7 @@ import { addDays, ymd } from '../lib/format'
 import { matches, sorted } from '../lib/match'
 import type { Patch } from '../art/util'
 import {
-  ApiError, type Api, type Card, type Listing, type ListingFields, type Me, type Message, type Notice, type Person, type Photo, type PlaceInfo,
+  ApiError, type Api, type Card, type Letter, type Listing, type ListingFields, type Me, type Message, type Notice, type Person, type Photo, type PlaceInfo,
   type Proof, type Report, type Ring, type SavedSearch, type Site, type Slot, type Topic, type Viewing,
 } from './types'
 
@@ -68,7 +68,8 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; land
     { id: 'd-r2', listing_id: 'd-hold01', reason: 'broker', note: 'Същата квартира я видях в сайта на агенция.', created_at: iso(75), listing: null, reporter: 'Силвия' },
   ]
   const proofs: Proof[] = [{ id: 'd-p1', owner_id: 'ex-o0003', listing_id: 'ex-0003', created_at: iso(200), url: null, owner: 'Димитър', listing: null }]
-  const site: Site = { examples: true, operator: null, operator_id: null, operator_address: null, operator_email: null }
+  const letters: Letter[] = [{ id: 'p0', topic: 'question', name: 'Деница', email: 'denitsa@primer.bg', body: 'Здравейте! Мога ли да пусна стая, ако и аз съм под наем в апартамента?', page: '/faq', created_at: new Date(Date.now() - 5 * 3600e3).toISOString() }]
+  const site: Site = { operator: null, operator_id: null, operator_address: null, operator_email: null }
 
   const slots: SlotRow[] = []
   listings.forEach((l, i) => {
@@ -253,6 +254,9 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; land
     async decideProof(id, ok) { await wait(); const i = proofs.findIndex((p) => p.id === id); const p = proofs[i]; if (p) { if (ok) people.get(p.owner_id)!.owner_checked_at = iso(); proofs.splice(i, 1) } },
     async ban(userId, on) { for (const l of listings) if (l.owner_id === userId && on) l.review = 'blocked' },
     async closeReport(id) { reports.splice(reports.findIndex((r) => r.id === id), 1) },
+    async write(l) { letters.unshift({ ...l, id: 'p' + letters.length, created_at: new Date().toISOString() }) },
+    async letters() { return [...letters] },
+    async closeLetter(id) { letters.splice(letters.findIndex((x) => x.id === id), 1) },
     async site() { return { ...site } },
     async saveSite(s) { Object.assign(site, s) },
   }

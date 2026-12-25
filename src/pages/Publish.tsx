@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import { errorText, type Listing, type ListingFields, type Photo, type PlaceInfo } from '../api/types'
-import { CITIES, cityByName } from '../data/cities'
+import { cityByName } from '../data/cities'
+import { CityOptions } from '../ui/CityOptions'
 import { BUILDS, FLAGS, FURNISHED, HEATING, KINDS, KIND_KEYS, PERKS, PERK_KEYS, type Build, type Heating } from '../data/dict'
 import { addDays, dayShort, eur, time, ymd } from '../lib/format'
 import { useApp, useLoad } from '../state'
@@ -102,7 +103,7 @@ export function Publish() {
           {step === 0 && <>
             <fieldset className="field"><legend className="label">Какво даваш</legend><Pick name="kind" label="Вид" options={KIND_KEYS.map((k) => [k, KINDS[k].one] as const)} value={f.kind} onChange={(kind) => set({ kind })} /></fieldset>
             <div className="cols2">
-              <Field id="p-city" label="Град"><select id="p-city" className="in" value={f.city} onChange={(e) => set({ city: e.target.value, district: '' })}>{CITIES.map((c) => <option key={c.slug}>{c.name}</option>)}</select></Field>
+              <Field id="p-city" label="Град"><select id="p-city" className="in" value={f.city} onChange={(e) => set({ city: e.target.value, district: '' })}><CityOptions /></select></Field>
               <Field id="p-dist" label="Квартал"><input id="p-dist" className="in" list="dlist" value={f.district} maxLength={60} onChange={(e) => set({ district: e.target.value })} placeholder="Започни да пишеш" /><datalist id="dlist">{city?.districts.map((d) => <option key={d.name} value={d.name} />)}</datalist></Field>
             </div>
             <div className="cols3">

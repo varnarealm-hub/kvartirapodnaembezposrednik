@@ -214,6 +214,31 @@ select t.ok((select review from public.listings where id = :'l1') = 'hold', 'ч�
 select t.root(); update public.listings set review = 'blocked' where id = :'l2'; select t.act_as(:maria);
 select t.ok((public.publish_listing(:'l1') ->> 'review') = 'ok', 'снимка от спряна обява не пречи');
 
+-- Писма до домоуправителя
+select t.act_as(null); select set_config('request.headers', '{"x-forwarded-for":"203.0.113.7, 10.0.0.1"}', true);
+select public.write_letter('question', 'Деница', 'Deni@Example.test', 'Мога ли да пусна стая, ако съм наемател?', '/faq');
+select t.throws('select count(*) from public.letters', 'permission denied', 'непознат не чете писмата');
+select t.throws('insert into public.letters (topic, name, email, body) values (''question'', ''Аз съм'', ''a@b.test'', ''Пиша направо в таблицата'')', 'permission denied', 'писмо не се пише направо в таблицата');
+select t.throws($q$select public.write_letter('question', 'Деница', 'не е имейл', 'Това е достатъчно дълъг текст')$q$, 'bad_letter', 'писмо без истински имейл се отказва');
+select t.throws($q$select public.write_letter('reklama', 'Деница', 'deni@example.test', 'Това е достатъчно дълъг текст')$q$, 'bad_letter', 'непозната тема се отказва');
+select t.throws($q$select public.write_letter('question', 'Деница', 'deni@example.test', 'късо')$q$, 'bad_letter', 'празно писмо се отказва');
+select public.write_letter('other', 'Деница', 'deni@example.test', 'Писмо номер ' || i || ' за проверка') from generate_series(2, 5) i;
+select t.throws($q$select public.write_letter('other', 'Деница', 'deni@example.test', 'Шестото за деня е прекалено')$q$, 'rate', 'шесто писмо за деня се отказва');
+select set_config('request.headers', '{"x-forwarded-for":"198.51.100.4", "cf-connecting-ip":"203.0.113.8"}', true);
+select public.write_letter('broker', 'Друг човек', 'drug@example.test', 'От друга връзка писмото минава', null);
+select t.act_as(:ivan);
+select t.ok((select count(*) from public.letters) = 0, 'обикновен потребител не вижда писмата');
+select t.throws('select public.admin_close_letter(gen_random_uuid())', 'not_admin', 'само домоуправителят прибира писма');
+select t.act_as(:shef);
+select t.ok((select count(*) from public.letters where done_at is null) = 6, 'домоуправителят чете писмата');
+select t.ok((select email from public.letters where topic = 'question') = 'deni@example.test', 'имейлът се пази чист');
+select public.admin_close_letter((select id from public.letters where topic = 'broker'));
+select t.ok((select count(*) from public.letters where done_at is null) = 5, 'отговореното писмо се прибира');
+select t.root();
+select t.ok(exists (select 1 from private.letter_log where who = md5('203.0.113.8' || current_date::text)), 'броим по истинския адрес, а не по подадения отвън');
+select t.ok((select count(distinct who) from private.letter_log) = 2 and not exists (select 1 from private.letter_log where who like '%203.0%'), 'адресът на връзката не се пази в явен вид');
+select t.ok((select count(*) from public.city_rates) = 26, 'обичайните наеми са за 26 града');
+
 -- Право на забравяне
 select t.act_as(:maria); select public.delete_me(); select t.root();
 select t.ok(not exists (select 1 from public.profiles where id = :maria) and not exists (select 1 from public.listings where id = :'l1') and not exists (select 1 from public.messages), 'изтриването маха всичко');

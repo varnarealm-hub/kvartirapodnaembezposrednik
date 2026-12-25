@@ -15,7 +15,7 @@ import { Intercom } from '../ui/Intercom'
 import { Icon } from '../ui/icons'
 import { ListingCard } from '../ui/ListingCard'
 import { YearCostChart } from '../ui/YearCost'
-import { shortUrl } from './Flyer'
+import { shortUrl } from '../lib/short'
 import { Loading, Missing, SmallBabi, Trouble } from './Misc'
 
 export function ListingPage() {
@@ -23,7 +23,7 @@ export function ListingPage() {
   const code = codeFrom(slug)
   const nav = useNavigate()
   const { data: l, loading, error, reload } = useLoad(() => one(code), [code])
-  useEffect(() => { if (l) { applyHead(listingHead(l)); if (slug !== listingSlug(l)) void nav(listingUrl(l), { replace: true }); if (!l.example || api.mode === 'demo') api.seen(l.id) } }, [l?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (l) { applyHead(listingHead(l)); if (slug !== listingSlug(l)) void nav(listingUrl(l), { replace: true }); api.seen(l.id) } }, [l?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   if (error) return <div className="wrap band"><Trouble onRetry={reload} /></div>
   if (loading && !l) return <div className="wrap band"><Loading /></div>
   if (!l) return <Missing />
@@ -52,7 +52,7 @@ function Gallery({ l }: { l: Listing }) {
 function View({ l }: { l: Listing }) {
   const { favs, toggleFav, me, toast } = useApp()
   const [tell, setTell] = useState(false)
-  const slots = useLoad(() => (l.example && api.mode === 'live' ? Promise.resolve([]) : api.slots(l.id)), [l.id])
+  const slots = useLoad(() => api.slots(l.id), [l.id])
   const like = useLoad(async () => (await find({ city: l.city })).filter((x) => x.id !== l.id).sort((a, b) => Math.abs(a.price - l.price) - Math.abs(b.price - l.price)).slice(0, 4), [l.id])
   const m2 = l.price / l.area
   const cityM2 = CITY_M2[l.city]
@@ -146,7 +146,6 @@ function Tell({ l, onClose }: { l: Listing; onClose: () => void }) {
   const [r, setR] = useState<Reason>('broker')
   const [note, setNote] = useState('')
   const send = async () => {
-    if (l.example && api.mode === 'live') { toast('Това е примерна обява.'); return onClose() }
     if (!needMe('За да сигнализираш, ти трябва профил.')) return onClose()
     try { await api.report(l.id, r, note); toast('Благодарим. Бабите ще погледнат.'); onClose() } catch (e) { oops(e) }
   }

@@ -1,11 +1,20 @@
-import '@fontsource-variable/sofia-sans/index.css'
-import '@fontsource-variable/sofia-sans-extra-condensed/index.css'
-import '@fontsource-variable/caveat/index.css'
 import './index.css'
-import { createRoot } from 'react-dom/client'
+import { createRoot, hydrateRoot } from 'react-dom/client'
 import App from './App'
+import { remember } from './lib/typed'
+import { prepare } from './router/config'
 
-createRoot(document.getElementById('app')!).render(<App />)
+// Страницата идва готова. Приложението я поема чак когато всичко за нея е тук, и оставя нарисуваното на място.
+const el = document.getElementById('app')!
+const base = __BASE_PATH__ === '/' ? '' : __BASE_PATH__
+const path = import.meta.env.VITE_DEMO === '1' ? '/' : location.pathname.slice(base.length).replace(/\/$/, '') || '/'
+const start = () => {
+  if (!el.firstElementChild || el.dataset.put !== path) return createRoot(el).render(<App />)
+  const give = remember(el)
+  hydrateRoot(el, <App />, { onRecoverableError: (e) => console.warn('повторно рисуване:', e) })
+  give()
+}
+prepare(path).then(start, start)
 
 if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.VITE_DEMO !== '1')
   addEventListener('load', () => { navigator.serviceWorker.register(import.meta.env.BASE_URL + 'sw.js').catch(() => {}) })

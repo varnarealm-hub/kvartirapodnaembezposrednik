@@ -1,16 +1,22 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { SITE_URL } from '../adres'
 import { CITIES } from '../data/cities'
 import { buildExamples } from '../data/examples'
+import { TIPS } from '../data/saveti'
+import { DOCS } from '../lib/docs'
 import { listingUrl, queryPath } from '../lib/slug'
 
 // Сървърът на Readdy чете адресите направо от този файл и връща 404 за всичко, което не познае в него
-const paths = [...readFileSync('src/router/config.tsx', 'utf8').matchAll(/path: '([^']+)'/g)].map((m) => m[1]!).filter((p) => p !== '*')
+const source = readFileSync('src/router/config.tsx', 'utf8')
+const paths = [...source.matchAll(/path: '([^']+)'/g)].map((m) => m[1]!).filter((p) => p !== '*')
 const known = (u: string) => paths.some((p) => new RegExp(`^${p.replace(/:[a-zA-Z]+/g, '[^/]+')}$`).test(u))
+const map = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!)
+const pages = map.map((u) => u.slice(SITE_URL.length) || '/')
+const html = (p: string) => readFileSync(p === '/' ? 'index.html' : `public${p}.html`, 'utf8')
 
 describe('адресите на страниците', () => {
-  it('са без съкратени части', () => { expect(paths.length).toBeGreaterThan(15); expect(paths.filter((p) => /[?*]/.test(p))).toEqual([]) })
+  it('са без съкратени части', () => { expect(paths.length).toBeGreaterThan(40); expect(paths.filter((p) => /[?*]/.test(p))).toEqual([]) })
   it('покриват градове, квартали, видове и обяви', () => {
     for (const c of CITIES) {
       expect(known(queryPath({ city: c.name }))).toBe(true)
@@ -19,10 +25,41 @@ describe('адресите на страниците', () => {
     }
     for (const l of buildExamples()) expect(known(listingUrl(l))).toBe(true)
   })
-  it('в картата за Google са всички градове и само истински страници', () => {
-    const map = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!)
-    expect(map.every((u) => u.startsWith(SITE_URL) && known(u.slice(SITE_URL.length) || '/'))).toBe(true)
-    for (const c of CITIES) expect(map).toContain(`${SITE_URL}/naem/${c.slug}`)
+  it('адресите отпреди нас още водят някъде: Google ги помни', () => {
+    const OLD = ['/kvartiri-bez-posrednik', '/saveti', '/saveti/skriti-taksi-i-komisioni', '/saveti/naemodatel-bez-agencia', '/saveti/kvartira-za-studenti', '/saveti/ot-ogled-do-dogovor', '/saveti/kak-da-razpoznam-broker', '/faq', '/kak-raboti', '/kontakti', '/biskvitki', '/dostapnost', '/obshi-usloviya', '/politika-za-poveritelnost', '/pravila-za-sadarzhanie', '/pravna-informaciya']
+    const TOWNS = 'bozhurishte devnya varna ruse sevlievo bankya bansko novi-iskar veliko-tarnovo berkovitsa burgas plovdiv targovishte beloslav gabrovo haskovo rakovski pernik shumen smolyan sofia stara-zagora tryavna apriltsi blagoevgrad botevgrad dobrich dolna-mitropolia dragoman dryanovo elena godech kardzhali koprivshtitsa kostinbrod nesebar pleven pomorie pravets razgrad silistra sliven sveti-vlas svilengrad svishtov svoge troyan varshets vidin vratsa yambol'.split(' ').map((t) => `/kvartiri-bez-posrednik/${t}`)
+    for (const u of [...OLD, ...TOWNS]) expect(pages, u).toContain(u)
+  })
+})
+
+describe('готовите страници', () => {
+  it('картата за Google има всички градове, статии и документи и само познати адреси', () => {
+    expect(map.every((u) => u.startsWith(SITE_URL))).toBe(true)
+    expect(pages.filter((p) => !known(p))).toEqual([])
+    for (const u of [...CITIES.map((c) => queryPath({ city: c.name })), ...TIPS.map((t) => `/saveti/${t.slug}`), ...DOCS.map((d) => `/dokumenti/${d.slug}`)]) expect(pages, u).toContain(u)
+    expect(new Set(pages).size).toBe(pages.length)
     expect(readFileSync('public/robots.txt', 'utf8')).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`)
+  })
+  it('всяка е налице, с едно главно заглавие, свое описание и своя картинка', () => {
+    const titles = new Map<string, string>(); const texts = new Map<string, string>()
+    for (const p of pages) {
+      const s = html(p)
+      expect(s.match(/<h1[ >]/g)?.length, p).toBe(1)
+      const title = /<title>([^<]+)<\/title>/.exec(s)![1]!; const text = /<meta name="description" content="([^"]+)"/.exec(s)![1]!
+      expect(titles.get(title), `${p} и ${titles.get(title)}: еднакво заглавие`).toBeUndefined(); titles.set(title, p)
+      expect(texts.get(text), `${p} и ${texts.get(text)}: еднакво описание`).toBeUndefined(); texts.set(text, p)
+      expect(s, p).toContain(`<link rel="canonical" href="${SITE_URL}${p}">`)
+      const img = /<meta property="og:image" content="([^"]+)"/.exec(s)![1]!.slice(SITE_URL.length)
+      expect(existsSync('public' + img), `${p}: ${img}`).toBe(true)
+    }
+  })
+  it('връзките в тях водят до страници, които ги има', () => {
+    const files = new Set(readdirSync('public').map((f) => '/' + f))
+    const lost = new Set<string>()
+    for (const p of pages) for (const m of html(p).matchAll(/<a [^>]*href="(\/[^"#?]*)/g)) { const u = m[1]!.replace(/(.)\/$/, '$1'); if (!known(u) && !files.has(u) && !existsSync('public' + u)) lost.add(`${p} → ${u}`) }
+    expect([...lost]).toEqual([])
+  })
+  it('няма дълги тирета, стрелки и празни обещания', () => {
+    for (const p of pages) { const t = html(p).replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, ' ').replace(/<[^>]+>/g, ' '); expect(t.match(/—|→|най-добрият сайт|№1 в/g), p).toBeNull() }
   })
 })

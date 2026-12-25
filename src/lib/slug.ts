@@ -2,10 +2,13 @@ import { cityByName, cityBySlug } from '../data/cities'
 import { KIND_KEYS, type Kind } from '../data/dict'
 import type { Listing } from '../api/types'
 import { toParams, type Query } from './parse'
+import { slug } from './translit'
 
-/** Транслитерация по закона: ч е ch, щ е sht, ъ е a, я е ya, а „ия“ в края на думата е ia. */
-const MAP: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sht', ъ: 'a', ь: 'y', ю: 'yu', я: 'ya' }
-export const slug = (s: string) => s.toLowerCase().replace(/ия(?![а-я])/g, 'ia').replace(/[а-я]/g, (c) => MAP[c] ?? '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+export { slug }
+
+/** Всички градове и квартали стоят под този адрес. Хората търсят „квартири без посредник“, а страниците отпреди вече са в Google. */
+export const PLACE = '/kvartiri-bez-posrednik'
+export const cityPath = (citySlug: string) => `${PLACE}/${citySlug}`
 
 export const KIND_SLUG: Record<Kind, string> = { room: 'staya', studio: 'ednostaen', two: 'dvustaen', three: 'tristaen', four: 'chetiristaen', maison: 'mezonet', house: 'kashta' }
 
@@ -14,12 +17,12 @@ export const listingSlug = (l: Pick<Listing, 'kind' | 'district' | 'city' | 'cod
 export const listingUrl = (l: Pick<Listing, 'kind' | 'district' | 'city' | 'code'>) => `/obyava/${listingSlug(l)}`
 export const codeFrom = (s: string) => s.split('-').pop()!.toUpperCase()
 
-/** Чистите търсения имат свой адрес: /naem/varna/chayka/dvustaen. Останалите са в /tarsi?... */
+/** Чистите търсения имат свой адрес: /kvartiri-bez-posrednik/varna/chayka/dvustaen. Останалите са в /tarsi?... */
 export function queryPath(q: Query): string {
   const { city, districts = [], kinds = [], sort, ...rest } = q
   const c = cityByName(city)
   if (!c || Object.keys(rest).length || (sort && sort !== 'new') || districts.length > 1 || kinds.length > 1) { const p = String(toParams(q)); return p ? `/tarsi?${p}` : '/tarsi' }
-  return ['/naem', c.slug, ...districts.map(slug), ...kinds.map((k) => KIND_SLUG[k])].join('/')
+  return [PLACE, c.slug, ...districts.map(slug), ...kinds.map((k) => KIND_SLUG[k])].join('/')
 }
 export function queryFromPath(city: string, ...parts: (string | undefined)[]): Query | null {
   const c = cityBySlug(city)

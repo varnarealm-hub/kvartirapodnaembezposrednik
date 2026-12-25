@@ -1,22 +1,28 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api'
-import { find, realOf } from '../api/source'
+import { find, ready } from '../api/source'
 import type { Listing } from '../api/types'
-import { CITIES, PLACES, cityByName } from '../data/cities'
+import { PLACES, cityByName, type City } from '../data/cities'
 import { FURNISHED, KINDS, KIND_KEYS, PERKS, PERK_KEYS } from '../data/dict'
 import { CITY_M2, CITY_M2_NOTE } from '../lib/cost'
 import { pl } from '../lib/format'
 import { chips, fromParams, parse, queryLabel, toParams, type Query } from '../lib/parse'
-import { queryFromPath, queryPath } from '../lib/slug'
+import { PLACE, cityPath, queryFromPath, queryPath } from '../lib/slug'
+import { later } from '../lib/ready'
 import { applyHead, listHead, listName } from '../seo'
 import { useApp, useLoad } from '../state'
 import { Field, PickMany, Sheet, Switch } from '../ui/bits'
 import { CityMap, hasMap } from '../ui/CityMap'
+import { CityOptions } from '../ui/CityOptions'
+import { Crumbs, type Crumb } from '../ui/page'
 import { Icon } from '../ui/icons'
 import { ListingCard } from '../ui/ListingCard'
 import { SearchBox } from '../ui/SearchBox'
 import { Loading, Missing, SmallBabi, Trouble } from './Misc'
+
+/** Разказът за града се тегли само на страниците на градовете */
+export const CityGuide = later(() => import('./Places').then((m) => m.CityGuide))
 
 export function Search() {
   const { city: inPath, a, b } = useParams()
@@ -30,7 +36,7 @@ export function Search() {
   const q: Query = useMemo(() => (parsed ? parsed.query : { ...base, ...fromParams(params) }), [params, parsed, base])
   const left = parsed?.left ?? (loc.state as { left?: string[] } | null)?.left ?? []
   const key = toParams(q).toString()
-  const { data, loading, error, reload } = useLoad(() => find(q), [key])
+  const { data = ready.find?.(q), loading, error, reload } = useLoad(() => find(q), [key])
   const everywhere = useLoad(() => find(q.city ? { city: q.city } : {}), [q.city])
   const [view, setView] = useState<'list' | 'map'>('list')
   const [more, setMore] = useState(false)
@@ -39,17 +45,19 @@ export function Search() {
   const go = (n: Query, l: string[] = []) => { void nav(queryPath(n), { state: { left: l }, preventScrollReset: true }) }
   const save = () => { const run = async () => { try { await api.saveSearch(queryLabel(q), q); toast('Запазихме го. Новите ще са отбелязани в Любими.') } catch (e) { oops(e) } }; if (needMe('За да пазиш търсене, ти трябва профил.', () => void run())) void run() }
   const list = data ?? []
-  const real = list.filter((l) => !l.example).length
-  const shown = realOf(list)
-  useEffect(() => { if (base) applyHead(listHead(q, data ? real : undefined)) }, [key, data, real, base]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (base) applyHead(listHead(q, data ? data.length : undefined)) }, [key, data, base]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!base) return <Missing />
   const m2 = q.city ? CITY_M2[q.city] : undefined
+  const place = !!inPath && !!city
+  const top = place && queryPath(q) === cityPath(city.slug)
+  const crumbs: Crumb[] = place ? [['Квартири без посредник', PLACE], [city.name, cityPath(city.slug)], ...(top ? [] : [[listName(q).split(',')[0]!, queryPath(q)] as const])] : []
+  const none = data && !list.length
   return (
     <section className="searchpage">
       <div className="search-head"><div className="wrap stack" style={{ '--g': '16px' } as React.CSSProperties}>
         <SearchBox start={said ?? ''} prefer={q.city} onQuery={(n, l) => go(n, l)} />
         <div className="row chips-row">
-          <label className="citypick"><span className="vh">Град</span><select value={q.city ?? ''} onChange={(e) => { const { districts: _d, near: _n, ...r } = q; go(e.target.value ? { ...r, city: e.target.value } : (({ city: _c, ...x }) => x)(r)) }}><option value="">Цяла България</option>{CITIES.map((c) => <option key={c.slug}>{c.name}</option>)}</select></label>
+          <label className="citypick"><span className="vh">Град</span><select value={q.city ?? ''} onChange={(e) => { const { districts: _d, near: _n, ...r } = q; go(e.target.value ? { ...r, city: e.target.value } : (({ city: _c, ...x }) => x)(r)) }}><option value="">Цяла България</option><CityOptions /></select></label>
           {chips(q).filter((c) => c.key !== 'city').map((c) => <button key={c.key} type="button" className="chip on" onClick={() => go(c.drop(q))}>{c.label}<Icon name="close" aria-label="Махни" /></button>)}
           <button type="button" className="chip" onClick={() => setMore(true)}><Icon name="filter" />Филтри</button>
         </div>
@@ -57,29 +65,41 @@ export function Search() {
       </div></div>
 
       <div className="wrap search-body">
+        {place && <Crumbs list={crumbs} />}
         <div className="row between search-title">
-          <div><h1 className="h2">{listName(q)}</h1><p className="soft">{loading && !data ? 'Броим прозорците…' : <>{!list.length ? 'Нищо не свети.' : shown ? `${shown === 1 ? 'Свети' : 'Светят'} ${pl(shown, 'прозорец', 'прозореца')}.` : 'Засега само примерни обяви, докато светне първата истинска.'}{m2 ? ` Средният наем в града е ${String(m2).replace('.', ',')}\u00a0€ на квадрат.` : ''}</>}</p></div>
-          <div className="row">
+          <div><h1 className="h2">{top ? `${listName(q)} без посредник` : listName(q)}</h1><p className="soft">{loading && !data ? 'Броим прозорците…' : <>{none ? (place ? 'Направо от собственика. Прозорците тепърва светват.' : 'Нищо не свети.') : `${list.length === 1 ? 'Свети' : 'Светят'} ${pl(list.length, 'прозорец', 'прозореца')}.`}{m2 ? ` Средният наем в града е ${String(m2).replace('.', ',')}\u00a0€ на квадрат.` : ''}</>}</p></div>
+          {!(none && place && !(everywhere.data ?? []).length) && <div className="row">
             {city && hasMap(city.name) && <div className="pick two"><label><input type="radio" name="view" checked={view === 'list'} onChange={() => setView('list')} /><span><Icon name="list" />Списък</span></label><label><input type="radio" name="view" checked={view === 'map'} onChange={() => setView('map')} /><span><Icon name="map" />Квартали</span></label></div>}
             <label className="sortpick"><span className="vh">Подреди</span><select value={q.sort ?? 'new'} onChange={(e) => go({ ...q, sort: e.target.value as Query['sort'] })}><option value="new">Най-скоро потвърдени</option><option value="cheap">Най-евтини</option><option value="big">Най-големи</option>{q.near && <option value="near">Най-близо до {q.near}</option>}</select></label>
-          </div>
+          </div>}
         </div>
 
         {view === 'map' && city && <><CityMap city={city} listings={everywhere.data ?? []} selected={q.districts ?? []} onToggle={(d) => { const has = q.districts?.includes(d); const n = has ? q.districts!.filter((x) => x !== d) : [...(q.districts ?? []), d]; const { districts: _x, ...r } = q; go(n.length ? { ...r, districts: n } : r) }} /><p className="soft small">Схема, не карта. Жълтите табелки имат свободни квартири. Натисни една или няколко.</p></>}
 
         {error ? <Trouble onRetry={reload} /> : loading && !data ? <Loading /> : list.length ? (
           <>
-            {real > 0 && real < list.length && <p className="note">{real === 1 ? 'Първата обява е истинска' : `Първите ${real} обяви са истински`}. Останалите са примерни, докато входът се напълни.</p>}
             <div className="cards">{list.map((l, i) => <ListingCard key={l.id} l={l} q={q} eager={i < 6} />)}</div>
           </>
-        ) : <Nothing q={q} go={go} />}
+        ) : place && !(everywhere.data ?? []).length ? <FirstWindow city={city} /> : <Nothing q={q} go={go} />}
 
         <div className="savebar"><div><b className="h3">Казвай ми, като светне нещо ново</b><p className="soft">{queryLabel(q)}</p></div><button type="button" className="btn" onClick={save}><Icon name="star" />Запази търсенето</button></div>
-        {city && <Around q={q} all={everywhere.data ?? []} />}
-        {m2 && <p className="soft small">{CITY_M2_NOTE}.</p>}
+        {city && !top && <Around q={q} all={everywhere.data ?? []} />}
+        {top ? <CityGuide city={city} list={list} /> : m2 && <p className="soft small">{CITY_M2_NOTE}.</p>}
       </div>
       {more && <Filters q={q} onClose={() => setMore(false)} onApply={(n) => { setMore(false); go(n) }} />}
     </section>
+  )
+}
+
+/** В града още няма обяви: казваме го честно и каним първия */
+function FirstWindow({ city }: { city: City }) {
+  return (
+    <div className="firstwin">
+      <svg viewBox="0 0 300 200" aria-hidden="true">{[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => { const on = r === 1 && c === 2; return <g key={`${r}${c}`} transform={`translate(${c * 75} ${r * 67})`}><rect width="75" height="67" fill={`var(--p-${['roza', 'nebe', 'limon', 'lila', 'kaisia', 'shamfastak', 'beton'][(r * 5 + c * 3) % 7]})`} /><rect x="16" y="11" width="43" height="42" rx="2" fill={on ? 'var(--lamp)' : 'var(--art-glass)'} /><path d="M37.5 11v42M16 30h43" stroke="var(--art-white)" strokeWidth="3" /><rect x="12" y="53" width="51" height="5" fill="var(--art-white)" />{on && <path d="M37.5 22v20M27.5 32h20" stroke="#2b0e22" strokeWidth="6" strokeLinecap="round" />}</g> }))}</svg>
+      <div className="stack" style={{ '--g': '14px' } as React.CSSProperties}><h2>Първият прозорец {city.prep} {city.name} чака някого</h2>
+        <p className="lead">Тук още няма обяви и няма да ти показваме измислени. Даваш квартира? Пусни я безплатно и ще е първата, която хората виждат. Търсиш? Запази търсенето отдолу.</p>
+        <div className="row"><Link to="/pusni" className="btn lg">Пусни първата обява</Link><Link to="/dokumenti" className="btn lg quiet">Вземи договор за наем</Link></div></div>
+    </div>
   )
 }
 

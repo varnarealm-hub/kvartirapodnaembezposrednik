@@ -1,4 +1,4 @@
-import { CITIES, PLACES, type Place } from '../data/cities'
+import { CITIES, PLACES, cityByName, type Place } from '../data/cities'
 import { KINDS, PERKS, type Furnished, type Kind, type Perk } from '../data/dict'
 import { MONTHS, eur, ymd } from './format'
 
@@ -69,7 +69,9 @@ const kind = (k: Kind) => (q: Draft) => { q.kinds = addTo(q.kinds, k) }
 const ENTRIES: Entry[] = (() => {
   const e: Entry[] = []
   for (const c of CITIES) {
-    for (const nm of [c.name, c.slug.replace('-', ' '), ...(c.alias ?? [])]) e.push(entry(nm, (q) => { q.cityHits = addTo(q.cityHits, c.name) }, nm.length < 5))
+    // „Гоце Делчев“ без „град“ е кварталът в София
+    const names = c.name === 'Гоце Делчев' ? ['град гоце делчев', 'гр гоце делчев'] : [c.name, c.slug.replace('-', ' '), ...(c.alias ?? [])]
+    for (const nm of names) e.push(entry(nm, (q) => { q.cityHits = addTo(q.cityHits, c.name) }, nm.length < 5 || c.small))
   }
   const byName = new Map<string, { name: string; cities: string[] }>()
   for (const c of CITIES) for (const dd of c.districts) for (const nm of [dd.name, ...(dd.alias ?? [])]) {
@@ -141,7 +143,7 @@ function prices(text: string, q: Draft) {
 function dates(text: string, q: Draft, now: Date) {
   const mm = MONTHS.join('|')
   return text
-    .replace(new RegExp(`(?:от|за|до)?\\s*(\\d{1,2})?\\s*(${mm})`, 'g'), (_, dd: string | undefined, m: string) => {
+    .replace(new RegExp(`(?:(?<![а-я])(?:от|за|до))?\\s*(\\d{1,2})?\\s*(?<![а-я])(${mm})(?![а-я])`, 'g'), (_, dd: string | undefined, m: string) => {
       const mi = MONTHS.indexOf(m)
       const y = now.getFullYear() + (mi < now.getMonth() - 1 ? 1 : 0)
       q.freeBy = ymd(new Date(y, mi, dd ? Math.min(Number(dd), 28 + (Number(dd) > 28 ? Number(dd) - 28 : 0)) : 1))
@@ -179,7 +181,8 @@ export function parse(input: string, now = new Date(), prefer?: string): Parsed 
   }
   const { cityHits, districtHits, places, ...query } = q
   // градът: казан, или единственият възможен според кварталите и местата
-  let city = cityHits[0]
+  // „двустаен на Раковски, София“: улицата носи име на град, затова големият град печели
+  let city = cityHits.find((x) => !cityByName(x)?.small) ?? cityHits[0]
   if (!city) {
     const sets = [...districtHits.map((h) => h.cities), ...places.map((p) => [p.city])]
     const common = sets.length ? sets.reduce((a, b) => a.filter((x) => b.includes(x))) : []

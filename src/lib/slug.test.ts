@@ -20,8 +20,8 @@ describe('адреси', () => {
       const [, , city, a, b] = queryPath(q).split('/')
       expect(queryFromPath(city!, a, b)).toEqual(q)
     }
-    expect(queryPath({ city: 'Варна' })).toBe('/naem/varna')
-    expect(queryPath({ city: 'Варна', kinds: ['two'], sort: 'new' })).toBe('/naem/varna/dvustaen')
+    expect(queryPath({ city: 'Варна' })).toBe('/kvartiri-bez-posrednik/varna')
+    expect(queryPath({ city: 'Варна', kinds: ['two'], sort: 'new' })).toBe('/kvartiri-bez-posrednik/varna/dvustaen')
     expect(queryPath({ city: 'Варна', max: 500 })).toBe('/tarsi?grad=%D0%92%D0%B0%D1%80%D0%BD%D0%B0&do=500')
     expect(queryPath({})).toBe('/tarsi')
     expect(queryFromPath('varna', 'nyama-takav')).toBeNull()

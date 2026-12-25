@@ -2,7 +2,7 @@ import qrcode from 'qrcode-generator'
 import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { SITE_URL } from '../adres'
-import { DEMO } from '../api'
+import { shortUrl } from '../lib/short'
 import { one } from '../api/source'
 import type { Listing } from '../api/types'
 import { Logo } from '../brand/Logo'
@@ -13,8 +13,6 @@ import { useApp, useLoad } from '../state'
 import { Icon } from '../ui/icons'
 import { Loading, Missing } from './Misc'
 
-/** Краткият адрес, който се чете от листче на вратата. В прегледа истински адрес няма, затова връща null. */
-export const shortUrl = (code: string) => (DEMO ? null : `${SITE_URL}/o/${code}`)
 qrcode.stringToBytes = (s) => [...new TextEncoder().encode(s)]
 
 export function Qr({ text, size, level = 'M' }: { text: string; size?: number; level?: 'L' | 'M' }) {
@@ -28,7 +26,8 @@ export function Qr({ text, size, level = 'M' }: { text: string; size?: number; l
 }
 
 function Paper({ l, tabs = 9, torn = 0, qr = 128 }: { l: Listing; tabs?: number; torn?: number; qr?: number }) {
-  const url = shortUrl(l.code) ?? `Вход Б, примерна обява ${l.code}`
+  // кодът на примерния афиш води при хазяите, а не до обява, която я няма
+  const url = (l.example ? SITE_URL + '/za-hazyai' : shortUrl(l.code)) ?? `Вход Б, примерна обява ${l.code}`
   const say = [floorText(l.floor, l.floors), l.perks.includes('elevator') ? 'с асансьор' : null, l.furnished === 'full' ? 'обзаведен' : null].filter(Boolean).join(', ')
   return (
     <div className="flyer">
