@@ -7,8 +7,11 @@ import './styles/app.css'
 import './styles/pages.css'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import App from './App'
+import { lock } from './lib/lock'
 import { remember } from './lib/typed'
 import { prepare } from './router/config'
+
+if (import.meta.env.PROD && import.meta.env.VITE_DEMO !== '1') lock()
 
 // Страницата идва готова. Приложението я поема чак когато всичко за нея е тук, и оставя нарисуваното на място.
 const el = document.getElementById('app')!
