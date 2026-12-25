@@ -53,9 +53,10 @@ export function Domofon() {
   )
 }
 
-const TEXT: Record<string, string> = { still_free: 'Още ли е свободна? Потвърди, за да остане на сайта.', slept: 'Обявата заспа, защото не беше потвърдена. Събуди я с едно натискане.', review_ok: 'Прегледахме обявата. Всичко е наред, свети.', review_no: 'Обявата е спряна от домоуправителя.', proof_ok: 'Документът е проверен. Вече си „Проверен собственик“.', proof_no: 'Документът не стигна за проверката. Опитай с друг.', rented: 'Квартирата, на която звъня, вече е отдадена.', report: 'Има нов сигнал за обява.' }
+const TEXT: Record<string, string> = { still_free: 'Още ли е свободна? Потвърди, за да остане на сайта.', slept: 'Обявата заспа, защото не беше потвърдена. Събуди я с едно натискане.', review_ok: 'Прегледахме обявата. Всичко е наред, свети.', review_no: 'Обявата е спряна от домоуправителя.', proof_ok: 'Документът е проверен. Вече си „Проверен собственик“.', proof_no: 'Документът не стигна за проверката. Опитай с друг.', rented: 'Квартирата, на която звъня, вече е отдадена.', report: 'Има нов сигнал за обява.', hold: 'Обява чака преглед.', proof: 'Документ за собственост чака проверка.', letter: 'Ново писмо от „Контакти“.' }
+const DESK = ['report', 'hold', 'proof', 'letter']
 function NoticeRow({ n }: { n: Notice }) {
-  return <li><Link className="note lampy noticerow" to={n.kind === 'report' ? '/domoupravitel' : '/az'}><span>{TEXT[n.kind] ?? n.body ?? 'Ново известие'}{n.kind === 'proof_no' && n.body ? ` ${n.body}` : ''}</span></Link></li>
+  return <li><Link className="note lampy noticerow" to={DESK.includes(n.kind) ? '/domoupravitel' : n.kind === 'match' ? '/lyubimi' : '/az'}><span>{n.kind === 'match' ? `Светна нова квартира по търсенето „${n.body}“.` : TEXT[n.kind] ?? n.body ?? 'Ново известие'}{n.kind === 'proof_no' && n.body ? ` ${n.body}` : ''}</span></Link></li>
 }
 
 function Waiting({ r }: { r: Ring }) {

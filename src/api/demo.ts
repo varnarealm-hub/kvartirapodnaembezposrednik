@@ -61,6 +61,7 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; land
   const rings: RingRow[] = []
   const messages: Message[] = []
   const notices: (Notice & { user_id: string })[] = []
+  const mailNews = { all: true, match: true }
   const favs = new Map<string, Set<string>>([[nikol.id, new Set(['ex-0000', 'ex-0007', 'ex-0006'])]])
   const searches: (SavedSearch & { user_id: string })[] = [{ id: 'd-s1', user_id: nikol.id, label: 'Варна, Двустаен, до 550 €', query: { city: 'Варна', kinds: ['two'], max: 550 }, seen_at: iso(60 * 30), created_at: iso(60 * 24 * 6) }]
   const reports: Report[] = [
@@ -156,6 +157,9 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; land
     async resetPassword() { await wait(300) },
     recovering: () => false,
     async openLetter() { await wait(300) },
+    async mailNews() { return { ...mailNews } },
+    async setMailNews(what, on) { await wait(200); mailNews[what] = on },
+    async stopMail(token) { await wait(200); mailNews[token.includes('.match.') ? 'match' : 'all'] = false },
     async setPassword() { await wait(300) },
     async saveName(name) { people.get(me())!.name = name; emit('session') },
     async deleteMe() { role = 'guest'; emit('session') },

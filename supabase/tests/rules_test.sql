@@ -239,6 +239,81 @@ select t.ok(exists (select 1 from private.letter_log where who = md5('203.0.113.
 select t.ok((select count(distinct who) from private.letter_log) = 2 and not exists (select 1 from private.letter_log where who like '%203.0%'), 'адресът на връзката не се пази в явен вид');
 select t.ok((select count(*) from public.city_rates) = 26, 'обичайните наеми са за 26 града');
 
+-- Вести по имейл
+\set petar '''00000000-0000-4000-8000-000000000010'''
+select t.root(); delete from public.notices;
+select t.act_as(:ivan);
+insert into public.searches (label, query) values ('Варна, двустаен', '{"city":"Варна","kinds":["two"],"max":2000}'), ('Варна до 40', '{"city":"Варна","max":40}'), ('Наблизо', '{"near":"ТУ Варна"}');
+select t.act_as(:petar);
+insert into public.searches (label, query) values ('счупено', '{"city":"Варна","min":"абв","max":{"a":1},"kinds":"two","perks":[1,null],"people":"много","freeBy":"утре"}');
+select t.act_as(:maria);
+select public.set_listing_status(:'l1', 'paused');
+select t.ok((public.publish_listing(:'l1') ->> 'review') = 'ok', 'счупено чуждо търсене не пречи да пуснеш обява');
+select t.root();
+select t.ok((select count(*) from public.notices where kind = 'match' and user_id = :ivan and listing_id = :'l1') = 1, 'запазеното търсене научава за новия прозорец');
+select t.ok(not exists (select 1 from public.notices where kind = 'match' and user_id = :petar and body <> 'счупено'), 'чужди търсения не се смесват');
+select t.act_as(:maria); select public.set_listing_status(:'l1', 'paused'); select public.publish_listing(:'l1');
+select t.root();
+select t.ok((select count(*) from public.notices where kind = 'match' and user_id = :ivan) = 1, 'за една обява се пише веднъж');
+select t.act_as(null); select set_config('request.headers', '{"cf-connecting-ip":"203.0.113.9"}', true);
+select public.write_letter('question', 'Деница', 'deni@example.test', 'Това писмо трябва да стигне до домоуправителя');
+select t.root();
+select t.ok((select body from public.notices where kind = 'letter' and user_id = :shef) like 'Деница: Това писмо%', 'домоуправителят научава за новото писмо');
+insert into public.proofs (owner_id, listing_id, path) values (:maria, :'l1', :maria || '/doc.webp');
+select t.ok(exists (select 1 from public.notices where kind = 'proof' and user_id = :shef), 'и за нов документ');
+select t.act_as(null);
+select t.throws($q$select public.mail_batch('налучкан')$q$, 'not_allowed', 'опашката с писма не се отваря без ключ');
+select t.throws($q$select public.mail_back('налучкан', array[1])$q$, 'not_allowed', 'и връщането иска ключ');
+select t.throws('select * from private.mail_key', 'permission denied', 'ключът не се чете отвън');
+select t.root(); select key as k from private.mail_key \gset
+select t.ok(length(:'k') = 64, 'ключът е дълъг');
+select t.act_as(null);
+select t.ok(jsonb_array_length(public.mail_batch(:'k')) = 0, 'първо изчакваме, защото човекът може да е на сайта');
+select t.root(); update public.notices set created_at = now() - interval '1 minute';
+select private.mail_ping(); select t.ok((select count(*) from net.calls where headers ->> 'x-vhod' = :'k') = 1, 'има ли чакащи, пощальонът тръгва');
+select t.act_as(null); select public.mail_batch(:'k') as pisma \gset
+select t.ok(:'pisma'::jsonb @> '[{"kind":"match","to":"test2@example.test","body":"Варна, двустаен","home":{"city":"Варна","district":"Чайка"}}]', 'писмото знае до кого е и за коя обява');
+select t.ok(:'pisma'::jsonb @> '[{"kind":"letter","to":"test4@example.test"}]', 'и писмото до домоуправителя е вътре');
+select t.ok(jsonb_array_length(public.mail_batch(:'k')) = 0, 'едно известие тръгва веднъж');
+select t.root(); select private.mail_ping(); select t.ok((select count(*) from net.calls) = 1, 'без чакащи пощальонът не мърда');
+select t.act_as(null); select public.mail_back(:'k', array(select (x ->> 'id')::bigint from jsonb_array_elements(:'pisma'::jsonb) x));
+select t.ok(jsonb_array_length(public.mail_batch(:'k')) = jsonb_array_length(:'pisma'::jsonb), 'нетръгналото се праща пак');
+select t.act_as(:ivan);
+select t.throws(format('insert into public.quiet (user_id) values (%L)', :maria), 'row-level security', 'чужди вести не се спират');
+insert into public.quiet (user_id) values (:ivan);
+select t.root(); update public.notices set mailed_at = null, mail_tries = 0; update public.notices set read_at = now() where kind = 'proof';
+select t.act_as(null); select public.mail_batch(:'k') as pisma \gset
+select t.ok(not :'pisma'::jsonb @> '[{"to":"test2@example.test"}]', 'който е спрял вестите, не получава писма');
+select t.ok(not :'pisma'::jsonb @> '[{"kind":"proof"}]' and :'pisma'::jsonb @> '[{"kind":"letter"}]', 'прочетеното на сайта не се праща');
+select t.root(); delete from public.proofs where path like '%doc.webp';
+-- „Спри тези писма“ от самото писмо, без вход
+select t.root(); delete from public.quiet; update public.notices set mailed_at = null, mail_tries = 0;
+select t.act_as(null); select x ->> 'stop' as spri from jsonb_array_elements(public.mail_batch(:'k')) x where x ->> 'kind' = 'match' and x ->> 'to' = 'test2@example.test' \gset
+select t.ok(:'spri' like :ivan || '.match.%', 'писмото носи линк за спиране');
+select t.throws(format('select public.mail_stop(%L)', replace(:'spri', 'match', 'all')), 'not_found', 'линкът за едното не спира другото');
+select t.throws(format('select public.mail_stop(%L)', replace(:'spri', :ivan, :maria)), 'not_found', 'и не спира чужди писма');
+select t.throws('select public.mail_stop(null)', 'not_found', 'празен линк не минава');
+select t.ok(public.mail_stop(:'spri') = 'match' and public.mail_stop(:'spri') = 'match', 'спира се с едно натискане, второто не пречи');
+select t.root(); select t.ok((select array_agg(user_id::text || what) from public.quiet) = array[:ivan || 'match'], 'спрени са само новите квартири, само за него');
+delete from public.notices;
+insert into public.notices (user_id, kind, listing_id, ring_id, body, created_at) values
+  (:ivan, 'match', :'l1', null, 'Варна', now() - interval '5 minutes'), (:ivan, 'opened', :'l1', :'r1', null, now() - interval '5 minutes'), (:ivan, 'message', :'l1', :'r1', 'Заповядай!', now() - interval '5 minutes');
+update public.messages set created_at = now() - interval '5 minutes' where ring_id = :'r1' and sender_id = :maria;
+select t.act_as(null); select public.mail_batch(:'k') as pisma \gset
+select t.ok(jsonb_array_length(:'pisma'::jsonb) = 1 and :'pisma'::jsonb @> '[{"kind":"opened","who":"Човек 1","note":"Заповядай!"}]', 'отварянето и думите към него са едно писмо, а домофонът не спира с новите квартири');
+-- нови квартири най-много веднъж на час, а звънецът е пред тях
+select t.root(); delete from public.quiet; delete from public.notices;
+insert into public.notices (user_id, kind, listing_id, body, created_at, mailed_at, mail_tries) values (:ivan, 'match', :'l1', 'Варна', now() - interval '40 minutes', now() - interval '30 minutes', 1), (:ivan, 'match', :'l1', 'Варна', now() - interval '5 minutes', null, 0);
+select t.ok(jsonb_array_length(public.mail_batch(:'k')) = 0, 'втората нова квартира изчаква часа');
+update public.notices set mailed_at = now() - interval '61 minutes' where mailed_at is not null;
+select t.ok(jsonb_array_length(public.mail_batch(:'k')) = 1, 'и тръгва, щом мине');
+delete from public.notices; update private.mail_key set per_day = 1;
+insert into public.notices (user_id, kind, listing_id, ring_id, body, created_at) values (:ivan, 'match', :'l1', null, 'Варна', now() - interval '5 minutes'), (:maria, 'ring', :'l1', :'r1', 'Иван', now() - interval '4 minutes');
+select t.ok(public.mail_batch(:'k') @> '[{"kind":"ring"}]', 'ако мястото за деня е едно, взима го звънецът');
+select t.ok(jsonb_array_length(public.mail_batch(:'k')) = 0, 'над дневната мярка нищо не тръгва');
+delete from net.calls; select private.mail_ping(); select t.ok(not exists (select 1 from net.calls), 'и пощальонът не се разхожда напразно');
+update private.mail_key set per_day = 60; delete from public.notices;
+
 -- Право на забравяне
 select t.act_as(:maria); select public.delete_me(); select t.root();
 select t.ok(not exists (select 1 from public.profiles where id = :maria) and not exists (select 1 from public.listings where id = :'l1') and not exists (select 1 from public.messages), 'изтриването маха всичко');

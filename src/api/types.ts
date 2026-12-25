@@ -107,6 +107,8 @@ export type Site = { operator: string | null; operator_id: string | null; operat
 export type PriceCheck = { basis: 'listings' | 'city'; low: number; mid: number; high: number; n?: number; source?: string; as_of?: string; eur_m2?: number } | null
 
 export type PublishResult = { review: 'ok' | 'hold'; flags: string[]; code: string }
+/** all: всички вести, match: новите квартири по запазените търсения */
+export type MailNews = { all: boolean; match: boolean }
 export type Topic = 'rings' | 'messages' | 'notices' | 'session'
 
 export interface Api {
@@ -118,6 +120,11 @@ export interface Api {
   resetPassword(email: string): Promise<void>
   /** човекът е дошъл от писмото за забравена парола */
   recovering(): boolean
+  /** Кои вести идват и по имейл. null: базата още не ги праща */
+  mailNews(): Promise<MailNews | null>
+  setMailNews(what: keyof MailNews, on: boolean): Promise<void>
+  /** „Спри тези писма“ от самото писмо, без вход */
+  stopMail(token: string): Promise<void>
   /** Ключът от писмото: потвърждава имейла или отваря смяната на парола */
   openLetter(token: string, kind: string): Promise<void>
   setPassword(password: string): Promise<void>

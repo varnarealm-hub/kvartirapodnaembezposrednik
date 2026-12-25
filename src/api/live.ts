@@ -68,6 +68,9 @@ export function createLive(url: string, key: string): Api {
     async signOut() { await sb.auth.signOut({ scope: 'local' }) },
     async resetPassword(email) { const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + import.meta.env.BASE_URL + 'az' }); if (error) fail(error) },
     recovering: () => recovering,
+    async mailNews() { const { data, error } = await sb.from('quiet').select('what'); const off = data?.map((x) => x.what as string); return error || !off ? null : { all: !off.includes('all'), match: !off.includes('match') } },
+    async setMailNews(what, on) { const user_id = await uid(); await ok(on ? sb.from('quiet').delete().eq('user_id', user_id).eq('what', what).select('what') : sb.from('quiet').upsert({ user_id, what }, { onConflict: 'user_id,what', ignoreDuplicates: true }).select('what')) },
+    async stopMail(p_token) { await rpc('mail_stop', { p_token }) },
     async openLetter(token, kind) {
       const { error } = await sb.auth.verifyOtp({ token_hash: token, type: kind as EmailOtpType })
       if (error) throw new ApiError(/fetch|network/i.test(error.message) ? 'offline' : 'old_link', error.message)

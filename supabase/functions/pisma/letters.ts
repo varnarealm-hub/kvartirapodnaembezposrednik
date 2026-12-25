@@ -6,15 +6,20 @@ export type Letter = {
   text: string[]
   /** Цитат: каквото е написал другият човек */
   quote?: string
+  /** Списък с връзки: текст и адрес */
+  links?: [string, string][]
   button?: [string, string]
   small?: string
-  /** Вестите могат да се спрат от профила, писмата за входа не */
-  news?: boolean
+  /** Подписан ключ за „Спри тези писма“. Имат го само вестите: писмата за входа не се спират */
+  stop?: string
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const F = "'Sofia Sans',Arial,sans-serif"
 const row = (pad: string, font: string, color: string, inner: string) => `<tr><td style="padding:${pad};font:${font} ${F};color:${color}">${inner}</td></tr>`
+
+const stopUrl = (t: string) => `${SITE}/az?spri=${encodeURIComponent(t)}`
+const stopText = (t: string) => (t.includes('.match.') ? 'Спри писмата за нови квартири' : 'Спри тези писма')
 
 export const html = (l: Letter) => `<!doctype html>
 <html lang="bg"><head><meta charset="utf-8"><meta name="color-scheme" content="light"><title>${esc(l.subject)}</title></head><body style="margin:0;padding:0;background:#f4f0f2">
@@ -23,14 +28,15 @@ export const html = (l: Letter) => `<!doctype html>
 <tr><td style="background:#fba9b8;padding:22px 28px"><a href="${SITE}"><img src="${SITE}/icon-192.png" width="56" height="56" alt="Вход Б" style="display:block;border:0"></a></td></tr>
 ${row('30px 28px 8px', '800 30px/1.1', '#2b0e22', esc(l.title))}
 ${l.text.map((t) => row('6px 28px 8px', '400 17px/1.5', '#2b0e22', esc(t))).join('\n')}
-${l.quote ? `<tr><td style="padding:6px 28px 8px"><div style="background:#fde3e7;padding:14px 18px;font:400 17px/1.45 ${F};color:#2b0e22">${esc(l.quote)}</div></td></tr>` : ''}
+${l.quote ? `<tr><td style="padding:6px 28px 8px"><div style="background:#fde3e7;padding:14px 18px;font:400 17px/1.45 ${F};color:#2b0e22">${esc(l.quote).replace(/\n/g, '<br>')}</div></td></tr>` : ''}
+${l.links ? l.links.map(([t, u]) => row('4px 28px 8px', '400 17px/1.45', '#2b0e22', `<a href="${esc(u)}" style="color:#2b0e22;font-weight:700">${esc(t)}</a>`)).join('\n') : ''}
 ${l.button ? `<tr><td style="padding:14px 28px 26px"><a href="${esc(l.button[1])}" style="display:inline-block;background:#ffd62e;color:#2b0e22;font:700 18px/1 ${F};text-decoration:none;padding:17px 28px;border-radius:10px;border-bottom:4px solid #dba900">${esc(l.button[0])}</a></td></tr>` : ''}
 ${l.small ? row('0 28px 30px', '400 14px/1.5', '#6b4f62', esc(l.small)) : ''}
 </table>
-<p style="max-width:520px;margin:14px auto 0;font:400 13px/1.5 ${F};color:#6b4f62">Вход Б, квартири под наем без посредник. Никога не искаме парола или пари с писмо.${l.news ? ` <a href="${SITE}/az" style="color:#6b4f62">Спри тези писма</a>` : ''}</p>
+<p style="max-width:520px;margin:14px auto 0;font:400 13px/1.5 ${F};color:#6b4f62">Вход Б, квартири под наем без посредник. Никога не искаме парола или пари с писмо.${l.stop ? ` <a href="${stopUrl(l.stop)}" style="color:#6b4f62">${stopText(l.stop)}</a>` : ''}</p>
 </td></tr></table></body></html>`
 
-export const plain = (l: Letter) => [l.title, '', ...l.text, ...(l.quote ? ['', `„${l.quote}“`] : []), ...(l.button ? ['', `${l.button[0]}: ${l.button[1]}`] : []), ...(l.small ? ['', l.small] : []), '', 'Вход Б, квартири под наем без посредник. Никога не искаме парола или пари с писмо.', ...(l.news ? [`Спри тези писма: ${SITE}/az`] : [])].join('\n')
+export const plain = (l: Letter) => [l.title, '', ...l.text, ...(l.quote ? ['', `„${l.quote}“`] : []), ...(l.links ? ['', ...l.links.map(([t, u]) => `${t}: ${u}`)] : []), ...(l.button ? ['', `${l.button[0]}: ${l.button[1]}`] : []), ...(l.small ? ['', l.small] : []), '', 'Вход Б, квартири под наем без посредник. Никога не искаме парола или пари с писмо.', ...(l.stop ? [`${stopText(l.stop)}: ${stopUrl(l.stop)}`] : [])].join('\n')
 
 /* ───── писмата за входа: пращат се по повикване от Supabase Auth ───── */
 export type AuthMail = { token: string; token_hash: string; email_action_type: string; token_new?: string; token_hash_new?: string }

@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
-import { ApiError, type Card, type Listing } from '../api/types'
+import { ApiError, type Card, type Listing, type MailNews } from '../api/types'
 import { FLAGS } from '../data/dict'
 import { ago, daysBetween, pl } from '../lib/format'
 import { useApp, useLoad } from '../state'
@@ -10,7 +10,7 @@ import { CardForm } from '../ui/CardForm'
 import { Icon } from '../ui/icons'
 import { ListingRow } from '../ui/ListingCard'
 import { NeedMe } from './Domofon'
-import { Loading } from './Misc'
+import { Loading, SmallBabi } from './Misc'
 import { SlotEditor } from './Publish'
 
 const STATE: Record<string, [string, string]> = { draft: ['Чернова', 'white'], active: ['Свети', 'lamp'], paused: ['Заспала', ''], rented: ['Отдадена', ''] }
@@ -29,6 +29,25 @@ function useLetter(onPass: () => void) {
   return state
 }
 
+/** „Спри тези писма“ води тук: /az?spri=… Работи и без вход, но иска едно натискане, защото скенерите на пощите сами отварят линкове. */
+function StopMail({ token, big, onDone }: { token: string; big?: boolean; onDone?: () => void }) {
+  const { oops } = useApp()
+  const [state, setState] = useState<'' | 'done' | 'bad'>('')
+  const only = token.includes('.match.')
+  const stop = () => api.stopMail(token).then(() => { setState('done'); onDone?.() }, (e: unknown) => { if (e instanceof ApiError && e.code === 'not_found') setState('bad'); else oops(e) })
+  const [title, text] = state === 'done' ? [only ? 'Спряхме писмата за нови квартири' : 'Спряхме вестите по имейл', 'Пускаш ги пак от профила си, когато поискаш.']
+    : state === 'bad' ? ['Този линк не работи', 'Влез в профила си и спри писмата от „Настройки“.']
+      : only ? ['Да спрем ли писмата за нови квартири?', 'Търсенията ти остават запазени в „Любими“. Звънците и огледите пак ще идват по пощата.']
+        : ['Да спрем ли вестите по имейл?', 'Няма да ти пишем, когато някой звънне, отвори ти или си запази оглед. На сайта ще ги виждаш както досега.']
+  return (
+    <section className={big ? 'stack' : 'note lampy stack'} aria-live="polite">
+      {big ? <h1 className="h2">{title}</h1> : <h2 className="h3">{title}</h2>}<p>{text}</p>
+      {!state && <div className="row"><button type="button" className="btn" onClick={() => void stop()}>Спри ги</button><Link className="btn quiet" to="/">Остави ги</Link></div>}
+      {state === 'bad' && big && <div className="row"><Link className="btn" to="/az" reloadDocument>Влез</Link></div>}
+    </section>
+  )
+}
+
 export function MePage() {
   const { me, ready, toast, oops, refresh, tick } = useApp()
   const card = useLoad(async (): Promise<Card> => (me ? api.card() : {}), [me?.id])
@@ -37,8 +56,12 @@ export function MePage() {
   const [bye, setBye] = useState(false)
   const [pass, setPass] = useState(() => api.recovering())
   const letter = useLetter(() => setPass(true))
+  const news = useLoad(async () => (me ? api.mailNews() : null), [me?.id])
+  const mailOn = (what: keyof MailNews, on: boolean) => { const was = news.data!; news.set({ ...was, [what]: on }); api.setMailNews(what, on).then(() => toast(on ? 'Писмата пак идват.' : 'Спряхме ги.'), (e) => { news.set(was); oops(e) }) }
+  const [spri] = useState(() => new URLSearchParams(location.search).get('spri'))
   const [sound, setSound] = useState(() => { try { return localStorage.getItem('vhodb-zvuk') !== 'off' } catch { return true } })
   if (!ready || letter === 'opening') return <div className="wrap band"><Loading /></div>
+  if (!me && spri) return <section className="band"><div className="wrap needme"><SmallBabi /><StopMail big token={spri} /></div></section>
   if (!me) return letter === 'old' ? <NeedMe title="Влез във входа" start="in" note="Този линк вече е ползван или е изтекъл. Ако вече си потвърдил имейла си, просто влез. За нова парола натисни „Забравена парола“." /> : <NeedMe title="Влез във входа" />
   const download = async () => {
     try {
@@ -53,6 +76,7 @@ export function MePage() {
         <header className="row me-head"><Face person={me} size={76} /><div className="grow"><h1 className="h2">{me.name}</h1><p className="soft">{me.email}{me.owner_checked_at ? '. Проверен собственик' : ''}</p></div><button type="button" className="btn quiet sm" onClick={() => void api.signOut().then(() => refresh('session'))}><Icon name="out" />Излез</button></header>
 
         {pass && <NewPassword onDone={() => setPass(false)} />}
+        {spri && <StopMail token={spri} onDone={news.reload} />}
 
         <section className="stack"><div className="row between"><h2 className="h3">Моите обяви</h2><Link className="btn sm" to="/pusni"><Icon name="plus" />Нова</Link></div>
           {mine.loading && !mine.data ? <Loading /> : mine.data?.length ? <ul className="stack">{mine.data.map((l) => <Mine key={l.id} l={l} reload={mine.reload} />)}</ul> : <p className="soft">Още нямаш обяви. Пускането е безплатно, на шест кратки стъпки.</p>}</section>
@@ -63,6 +87,8 @@ export function MePage() {
         <section className="stack"><h2 className="h3">Настройки</h2>
           <form className="row" onSubmit={(e) => { e.preventDefault(); if (name.trim().length < 2) return; api.saveName(name.trim()).then(() => { toast('Запазено.'); setName(''); refresh('session') }, oops) }}><label className="vh" htmlFor="me-name">Малко име</label><input id="me-name" className="in grow" value={name} maxLength={40} placeholder={`Име: ${me.name}`} onChange={(e) => setName(e.target.value)} /><button className="btn quiet" disabled={name.trim().length < 2}>Смени</button></form>
           <Switch checked={sound} onChange={(v) => { setSound(v); try { localStorage.setItem('vhodb-zvuk', v ? 'on' : 'off') } catch { /* без памет */ } if (v) buzz('ring') }}><b>Звук на звънеца</b></Switch>
+          {news.data && <Switch checked={news.data.all} onChange={(v) => mailOn('all', v)}><b>Вести по имейл</b><span className="soft small" style={{ display: 'block' }}>Някой звъни, отвориха ти, писаха ти, имаш оглед</span></Switch>}
+          {news.data?.all && <Switch checked={news.data.match} onChange={(v) => mailOn('match', v)}><b>Нови квартири по имейл</b><span className="soft small" style={{ display: 'block' }}>Щом светне прозорец по търсене, което пазиш в „Любими“</span></Switch>}
           <div className="row">{api.mode === 'live' && !pass && <button type="button" className="btn quiet sm" onClick={() => { setPass(true); scrollTo({ top: 0 }) }}>Смени паролата</button>}<button type="button" className="btn quiet sm" onClick={() => void download()}>Свали данните ми</button><button type="button" className="btn quiet sm" onClick={() => setBye(true)}>Изтрий профила</button></div></section>
       </div>
       <aside className="me-card"><h2 className="h3">Кой е?</h2><p className="soft">Това чува хазяинът, когато звъннеш. Колкото по-ясно е, толкова по-често отварят.</p>{card.data && <CardForm key={me.id} value={card.data} onSave={(c) => api.saveCard(c).then(() => { card.set(c); toast('Визитката е запазена.') }, oops)} />}</aside>
