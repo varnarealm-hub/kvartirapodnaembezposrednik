@@ -31,6 +31,9 @@ select ('00000000-0000-4000-8000-0000000000' || lpad(i::text, 2, '0'))::uuid, 't
 \set shef  '''00000000-0000-4000-8000-000000000004'''
 select t.ok((select name from public.profiles where id = :maria) = 'Човек 1', 'нов потребител получава профил');
 insert into public.admins values (:shef);
+-- Тук се проверява ръчният режим: съмнителното чака домоуправителя. Автоматичният е в avtopilot_test.sql.
+update private.rules set auto = false, mail = 'now';
+update public.profiles set created_at = now() - interval '10 days';
 
 -- Мария прави чернова
 select t.act_as(:maria);
@@ -48,7 +51,7 @@ select t.ok((select count(*) from public.listings) = 0, 'чернова не с�
 
 select t.act_as(:maria);
 update public.listings set about = 'Звъни на 0888 555 001' where id = :'l1';
-select t.throws(format('select public.publish_listing(%L)', :'l1'), 'phone_in_text', 'телефон в текста се отказва');
+select public.publish_listing(:'l1'); select t.ok((select about from public.listings where id = :'l1') = 'Звъни на домофона', 'телефонът излиза от текста сам');
 update public.listings set about = 'Светъл, с тераса. Без посредник и без комисион, агенции да не звънят.' where id = :'l1';
 select t.ok((public.publish_listing(:'l1') ->> 'review') = 'ok', 'честна обява минава веднага');
 
@@ -135,7 +138,7 @@ insert into public.listings (kind, city, district, about, area, price) values ('
 insert into public.listing_photos (listing_id, path, pos, dhash) values (:'l2', :zlo || '/a.webp', 0, 1234567890123456788), (:'l2', :zlo || '/b.webp', 1, 77), (:'l2', :zlo || '/c.webp', 2, 78);
 select public.publish_listing(:'l2') as pub \gset
 select t.ok((:'pub'::jsonb ->> 'review') = 'hold', 'посредник отива на преглед');
-select t.ok((:'pub'::jsonb -> 'flags') ? 'broker_words' and (:'pub'::jsonb -> 'flags') ? 'photo_twin', 'хванати са думите и чуждата снимка');
+select t.ok((:'pub'::jsonb -> 'flags') ? 'fee_words' and (:'pub'::jsonb -> 'flags') ? 'photo_twin', 'хванати са думите и чуждата снимка');
 select t.act_as(:maria);
 select t.ok((public.publish_listing(:'l1') ->> 'review') = 'ok', 'честният не страда, когато му откраднат снимката');
 select t.act_as(:zlo);
@@ -200,7 +203,7 @@ select t.ok((select status from public.rings where tenant_id = '00000000-0000-40
 -- Редакция на жива обява
 select t.root(); update public.listings set status = 'active', review = 'ok', flags = '{}', confirmed_at = now() where id = :'l1';
 select t.act_as(:maria);
-select t.throws(format('update public.listings set about = ''0888555001'' where id = %L', :'l1'), 'phone_in_text', 'телефон не се вмъква и по-късно');
+update public.listings set about = 'Светъл. 0888555001' where id = :'l1'; select t.ok((select about from public.listings where id = :'l1') = 'Светъл. На домофона', 'телефон не се вмъква и по-късно');
 update public.listings set price = 470 where id = :'l1';
 select t.ok((select review from public.listings where id = :'l1') = 'ok', 'смяна на цената не спира обявата');
 update public.listings set about = 'Агенция предлага, комисион 50%' where id = :'l1';
@@ -235,7 +238,7 @@ select t.ok((select email from public.letters where topic = 'question') = 'deni@
 select public.admin_close_letter((select id from public.letters where topic = 'broker'));
 select t.ok((select count(*) from public.letters where done_at is null) = 5, 'отговореното писмо се прибира');
 select t.root();
-select t.ok(exists (select 1 from private.letter_log where who = md5('203.0.113.8' || current_date::text)), 'броим по истинския адрес, а не по подадения отвън');
+select t.ok(exists (select 1 from private.letter_log where who = private.print('203.0.113.8' || current_date::text)), 'броим по истинския адрес, а не по подадения отвън');
 select t.ok((select count(distinct who) from private.letter_log) = 2 and not exists (select 1 from private.letter_log where who like '%203.0%'), 'адресът на връзката не се пази в явен вид');
 select t.ok((select count(*) from public.city_rates) = 26, 'обичайните наеми са за 26 града');
 
@@ -341,7 +344,7 @@ select t.act_as(null); select public.mail_batch(:'k') as pisma \gset
 select t.ok(:'pisma'::jsonb @> '[{"kind":"review_no","stop":null}]' and not :'pisma'::jsonb @> '[{"kind":"report_yes"}]', 'решение за твоя обява стига и ако си спрял вестите');
 select t.act_as(:shef); select public.admin_review(:'l1', 'ok'); select t.root();
 select t.ok((select review_note is null from public.listings where id = :'l1'), 'върнатата обява няма стара причина'); delete from public.notices;
-select t.act_as(:ivan); select public.report_listing(:'l1', 'price'); select t.act_as(:shef); select public.admin_close_report((select id from public.reports where status = 'new'));
+select t.act_as(:ivan); select public.report_listing(:'l1', 'scam'); select t.act_as(:shef); select public.admin_close_report((select id from public.reports where status = 'new'));
 select t.root(); select t.ok(exists (select 1 from public.notices where kind = 'report_no' and user_id = :ivan), 'и когато обявата остава');
 delete from public.notices; select t.act_as(:shef); select public.admin_ban('00000000-0000-4000-8000-000000000012', true, 'Посредник с три профила.');
 select t.root(); update public.notices set created_at = now() - interval '1 minute' where kind = 'banned';

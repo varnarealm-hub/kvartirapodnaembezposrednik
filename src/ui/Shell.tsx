@@ -10,6 +10,7 @@ import { AuthGate } from './AuthSheet'
 import { Face, Sheet } from './bits'
 import { CookieNote } from './CookieNote'
 import { Icon, type IconName } from './icons'
+import { SiteNote } from './SiteNote'
 
 /** Копчето за стълбищното осветление: денем стената е розова, нощем светят прозорците */
 export function LampSwitch() {
@@ -68,9 +69,10 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="tabs no-print" aria-label="Меню">
         {tabs.map(([to, icon, label, n]) => <NavLink key={to} to={to} className={to === '/pusni' ? 'plus' : undefined}><span className="ti"><Icon name={icon} />{!!n && <i className="dot num">{n}</i>}</span><span className="tl">{label}</span></NavLink>)}
       </nav>
-      {menu && <Sheet title="Къде отиваме" onClose={() => setMenu(false)}><div className="menulamp"><span>Стълбищно осветление</span><LampSwitch /></div><div className="menusheet">{FOOT.map(([t, list]) => <nav key={t} aria-label={t}><h3>{t}</h3><ul>{list.map(([to, x]) => <li key={to}><Link to={to} onClick={() => setMenu(false)}>{x}</Link></li>)}</ul></nav>)}</div></Sheet>}
+      {menu && <Sheet title="Къде отиваме" onClose={() => setMenu(false)}>{me?.admin && <Link className="btn ink wide menudesk" to="/domoupravitel">Домоуправител</Link>}<div className="menulamp"><span>Стълбищно осветление</span><LampSwitch /></div><div className="menusheet">{FOOT.map(([t, list]) => <nav key={t} aria-label={t}><h3>{t}</h3><ul>{list.map(([to, x]) => <li key={to}><Link to={to} onClick={() => setMenu(false)}>{x}</Link></li>)}</ul></nav>)}</div></Sheet>}
       <AuthGate />
       <CookieNote />
+      <SiteNote />
     </>
   )
 }

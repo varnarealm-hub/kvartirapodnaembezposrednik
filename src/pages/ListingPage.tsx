@@ -4,9 +4,9 @@ import { api } from '../api'
 import { find, one } from '../api/source'
 import type { Listing } from '../api/types'
 import { PLACES, cityByName, districtOf, km } from '../data/cities'
-import { BUILDS, FLAGS, FURNISHED, HEATING, KINDS, PERKS, PETS, REASONS, type Reason } from '../data/dict'
+import { ASK, BUILDS, FIX, FURNISHED, HEATING, KINDS, PERKS, PETS, REASONS, flagsText, type Reason } from '../data/dict'
 import { CITY_M2, CITY_M2_NOTE, firstDay, m2Verdict } from '../lib/cost'
-import { ago, dayShort, energyText, eur, floorText, freeFrom, months, num, peopleText, time } from '../lib/format'
+import { ago, dayShort, energyText, eur, floorText, freeFrom, months, num, peopleText, pl, time } from '../lib/format'
 import { codeFrom, listingSlug, listingUrl, queryPath } from '../lib/slug'
 import { applyHead, listingHead } from '../seo'
 import { useApp, useLoad } from '../state'
@@ -55,11 +55,12 @@ const Judge = lazy(() => import('../ui/Judge').then((m) => ({ default: m.Judge }
 function Hidden({ l, reload }: { l: Listing; reload: () => void }) {
   const { me } = useApp()
   const own = me?.id === l.owner_id
-  const why = l.review === 'blocked' ? 'Обявата е спряна.' : l.status === 'rented' ? 'Вече е отдадена.' : l.status === 'paused' ? 'Обявата спи, защото не е потвърдена.' : l.status === 'draft' ? 'Това е чернова.' : l.review === 'hold' ? 'Обявата чака преглед от човек.' : ''
+  const fix = l.review === 'ok' && (l.status === 'paused' || l.status === 'draft') && l.flags.some((x) => FIX[x] || ASK[x])
+  const why = l.review === 'blocked' ? 'Обявата е спряна.' : l.status === 'rented' ? 'Вече е отдадена.' : l.status === 'paused' ? (fix ? 'Обявата е скрита.' : 'Обявата спи, защото не е потвърдена.') : l.status === 'draft' ? 'Това е чернова.' : l.review === 'hold' ? 'Обявата чака преглед от човек.' : ''
   if (!why && !me?.admin) return null
   return (
     <div className="note stack hiddenote no-print" style={{ '--g': '12px' } as CSSProperties}>
-      <p>{why ? <><b>{why}</b> {l.status === 'rented' && l.review === 'ok' ? 'Затова не се вижда от другите.' : 'Не се вижда от другите.'}</> : <><b>Свети.</b> Всички я виждат.</>}{(own || me?.admin) && l.review === 'blocked' && l.review_note ? ` Причина: ${l.review_note}` : ''}{(own || me?.admin) && l.review === 'hold' && l.flags.length ? ` Причина: ${l.flags.map((x) => FLAGS[x] ?? x).join(', ')}.` : ''}</p>
+      <p>{why ? <><b>{why}</b> {l.status === 'rented' && l.review === 'ok' ? 'Затова не се вижда от другите.' : 'Не се вижда от другите.'}</> : <><b>Свети.</b> Всички я виждат.</>}{(own || me?.admin) && l.review === 'blocked' && l.review_note ? ` Причина: ${l.review_note}` : ''}{(own || me?.admin) && (l.review === 'hold' || fix) && l.flags.length ? ` Причина: ${flagsText(l.flags)}.` : ''}{own && fix && <> <Link className="link" to="/az">Виж какво да поправиш</Link></>}</p>
       {me?.admin && <Suspense><Judge l={l} done={reload} /></Suspense>}
     </div>
   )
@@ -93,6 +94,7 @@ function View({ l, reload }: { l: Listing; reload: () => void }) {
             <div><h1 className="h2">{KINDS[l.kind].one}, {l.district}</h1><p className="lead">{l.title ? `${l.title}. ` : ''}{l.city}</p></div>
             <div className="l-price"><b className="x num">{eur(l.price)}</b><span>на месец, без комисион</span></div>
           </header>
+          {(l.flags.includes('too_cheap') || verdict?.key === 'odd') && <p className="note"><b>Цената е много под обичайната за града.</b> Може да е истинска, но така изглеждат и измамите. Не давай пари, преди да видиш жилището и документ на собственика. <Link to="/saveti/izmami-s-kvartiri">Как да познаеш</Link></p>}
           <div className="row l-acts">
             <button type="button" className="btn quiet sm" aria-pressed={on} onClick={() => toggleFav(l.id)}><Icon name="heart" fill={on} />{on ? 'Запазена' : 'Запази'}</button>
             <button type="button" className="btn quiet sm" onClick={share}><Icon name="share" />Прати</button>
@@ -145,9 +147,11 @@ function View({ l, reload }: { l: Listing; reload: () => void }) {
 
 function Checks({ l, onTell, odd }: { l: Listing; onTell: () => void; odd?: boolean }) {
   const items: [boolean, string, string][] = [
-    [!!l.owner.owner_checked_at, 'Собственик', l.owner.owner_checked_at ? 'Показал е документ за имота.' : 'Не е показал документ. Поискай го на огледа.'],
+    [!!(l.owner.owner_checked_at || l.owner.met_owner), 'Собственик', l.owner.owner_checked_at ? 'Показал е документ за имота.' : l.owner.met_owner ? `Потвърден от ${pl(l.owner.met_owner, 'наемател', 'наематели')} след оглед.` : 'Още никой не го е потвърдил. На огледа поискай документ за имота.'],
+    ...(l.flags.includes('reported') ? [[false, 'Сигнали', 'Няколко души са съобщили за нея. Собственикът потвърди, че е истинска, а ти гледай внимателно.'] as [boolean, string, string]] : []),
+    ...(l.flags.includes('same_address') ? [[false, 'Адрес', 'Стои и в обява на друг човек. Питай кой е собственикът.'] as [boolean, string, string]] : []),
     [!l.flags.includes('photo_twin'), 'Снимки', l.flags.includes('photo_twin') ? 'Поне една се повтаря в обява на друг човек.' : 'Не се повтарят в обява на друг човек.'],
-    [!l.flags.includes('broker_words'), 'Текст', l.flags.includes('broker_words') ? 'Има думи за комисион, агенция или платен оглед.' : 'Няма думи за комисион, агенция или платен оглед.'],
+    [!l.flags.includes('copy_text'), 'Текст', l.flags.includes('copy_text') ? 'Същият стои и в обява на друг човек. Питай кой е собственикът.' : 'Не се иска комисион, такса за оглед или пари предварително.'],
     [!odd, 'Цена', odd ? 'Подозрително ниска за града. Не давай пари преди оглед.' : 'Не е подозрително ниска за града.'],
     [true, 'Свежест', `Собственикът потвърди, че е свободна, ${ago(l.confirmed_at)}.`],
   ]
@@ -158,26 +162,32 @@ function Checks({ l, onTell, odd }: { l: Listing; onTell: () => void; odd?: bool
   )
 }
 
-/** Сигнал може да прати всеки. Който има профил, научава решението в домофона, останалите по пощата. */
+/** Без профил се приема само сигнал за нещо незаконно: чете го човек. Останалите се броят сами, затова искат профил. */
+const BY_HAND: Reason[] = ['scam', 'other']
 function Tell({ l, onClose }: { l: Listing; onClose: () => void }) {
-  const { me, toast, oops } = useApp()
+  const { me, toast, oops, needMe } = useApp()
   const [r, setR] = useState<Reason>('broker')
   const [f, setF] = useState({ name: '', email: '', note: '' })
   const [busy, setBusy] = useState(false)
+  const hand = BY_HAND.includes(r)
+  const report = () => api.report(l.id, r, f.note).then(() => { toast('Приехме сигнала. Щом се съберат няколко, обявата слиза сама и ти казваме.'); onClose() }, (x) => { setBusy(false); oops(x) })
   const send = async (e: FormEvent) => {
-    e.preventDefault(); setBusy(true)
+    e.preventDefault()
+    // формата за вход излиза върху тази. Щом човекът влезе, сигналът тръгва с неговия профил.
+    if (!me && !hand) { needMe('Влез, за да се брои сигналът ти. Собственикът няма да разбере кой е казал.', () => void report()); return }
+    setBusy(true)
+    if (me) return void report()
     try {
-      if (me) await api.report(l.id, r, f.note)
-      else await api.write({ topic: 'illegal', name: f.name, email: f.email, body: `${REASONS[r]}. ${f.note}`.trim(), page: `/o/${l.code}` })
-      toast(me ? 'Приехме сигнала. Ще ти пишем какво сме решили.' : 'Приехме сигнала. Потвърждението е в пощата ти.'); onClose()
+      await api.write({ topic: 'illegal', name: f.name, email: f.email, body: `${REASONS[r]}. ${f.note}`.trim(), page: `/o/${l.code}` })
+      toast('Приехме сигнала. Потвърждението е в пощата ти.'); onClose()
     } catch (x) { setBusy(false); oops(x) }
   }
   return (
-    <Sheet title="Кажи на бабите" onClose={onClose} foot={<button type="submit" form="tell" className="btn lg wide" disabled={busy}>Изпрати</button>}>
+    <Sheet title="Кажи на бабите" onClose={onClose} foot={<button type="submit" form="tell" className="btn lg wide" disabled={busy}>{me || hand ? 'Изпрати' : 'Влез и изпрати'}</button>}>
       <form id="tell" className="stack" onSubmit={send}><p>Какво не е наред с тази обява? Собственикът няма да разбере кой е казал.</p>
         <div className="radio-list" role="radiogroup" aria-label="Какво не е наред">{(Object.keys(REASONS) as Reason[]).map((k) => <label key={k}><input type="radio" name="reason" checked={r === k} onChange={() => setR(k)} /><span>{REASONS[k]}</span></label>)}</div>
         <Field id="tell-note" label="Подробности"><textarea id="tell-note" className="in" maxLength={500} required={r === 'other'} value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} placeholder={r === 'other' ? 'Какво видя' : 'По желание'} /></Field>
-        {!me && <div className="cols2"><Field id="tell-name" label="Как се казваш"><input id="tell-name" className="in" required minLength={2} maxLength={60} autoComplete="given-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field><Field id="tell-email" label="Имейл за отговор"><input id="tell-email" type="email" className="in" required maxLength={120} autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field></div>}
+        {!me && hand && <div className="cols2"><Field id="tell-name" label="Как се казваш"><input id="tell-name" className="in" required minLength={2} maxLength={60} autoComplete="given-name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field><Field id="tell-email" label="Имейл за отговор"><input id="tell-email" type="email" className="in" required maxLength={120} autoComplete="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /></Field></div>}
         <p className="small soft">С изпращането потвърждаваш, че го пишеш добросъвестно и че е вярно.</p></form>
     </Sheet>
   )

@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation } from 'react-router'
 import { api } from './api'
 import { errorText, type Me, type Notice, type Topic } from './api/types'
+import { dropWay, keepWay } from './lib/natam'
 
 type Toast = { id: number; text: string; bad?: boolean; action?: { label: string; run: () => void } }
 type State = {
@@ -15,7 +17,8 @@ type State = {
   tick: Record<Topic, number>
   toast: (text: string, o?: { bad?: boolean; action?: Toast['action'] }) => void
   oops: (e: unknown) => void
-  needMe: (why: string, then?: () => void) => boolean
+  /** then продължава в същия прозорец, а to е страницата, на която се връща човекът, ако мине през писмото */
+  needMe: (why: string, then?: () => void, to?: string) => boolean
   gate: { why: string } | null
   closeGate: () => void
   night: boolean
@@ -43,6 +46,8 @@ export function AppState({ children }: { children: ReactNode }) {
   const [chosen, setNightState] = useState<boolean | null>(null)
   const night = !!chosen
   const after = useRef<(() => void) | undefined>(undefined)
+  const loc = useLocation()
+  const here = useRef('/'); here.current = loc.pathname + loc.search
 
   const toast = useCallback<State['toast']>((text, o) => {
     const id = Date.now() + Math.random()
@@ -57,7 +62,7 @@ export function AppState({ children }: { children: ReactNode }) {
       setMe(m)
       setFavs(new Set(m ? await api.favorites() : []))
       setNotices(m ? await api.notices() : [])
-      if (m) { setGate(null); const run = after.current; after.current = undefined; if (run) setTimeout(run, 60) }
+      if (m) { setGate((g) => { if (g) dropWay(); return null }); const run = after.current; after.current = undefined; if (run) setTimeout(run, 60) }
     } catch (e) { console.error(e) } finally { setReady(true) }
   }, [])
   const refresh = useCallback((what: Topic = 'session') => {
@@ -77,7 +82,7 @@ export function AppState({ children }: { children: ReactNode }) {
   useEffect(() => { if (chosen === null) return; document.documentElement.dataset.theme = night ? 'dark' : 'light'; document.querySelector('meta[name=theme-color]')?.setAttribute('content', night ? '#1d0817' : '#fba9b8') }, [chosen, night])
 
   const setNight = useCallback((v: boolean) => { setNightState(v); try { localStorage.setItem('vhodb-lampa', v ? 'night' : 'day') } catch { /* без памет */ } }, [])
-  const needMe = useCallback((why: string, then?: () => void) => { if (me) return true; after.current = then; setGate({ why }); return false }, [me])
+  const needMe = useCallback((why: string, then?: () => void, to?: string) => { if (me) return true; after.current = then; keepWay(to ?? here.current); setGate({ why }); return false }, [me])
   const toggleFav = useCallback((id: string) => {
     if (!needMe('За да пазиш любими, ти трябва профил.', () => toggleFav(id))) return
     setFavs((s) => {

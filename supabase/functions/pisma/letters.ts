@@ -4,6 +4,8 @@ export type Letter = {
   subject: string
   title: string
   text: string[]
+  /** Код за преписване, на едро */
+  code?: string
   /** Цитат: каквото е написал другият човек */
   quote?: string
   /** Списък с връзки: текст и адрес */
@@ -28,6 +30,7 @@ export const html = (l: Letter) => `<!doctype html>
 <tr><td style="background:#fba9b8;padding:22px 28px"><a href="${SITE}"><img src="${SITE}/icon-192.png" width="56" height="56" alt="Вход Б" style="display:block;border:0"></a></td></tr>
 ${row('30px 28px 8px', '800 30px/1.1', '#2b0e22', esc(l.title))}
 ${l.text.map((t) => row('6px 28px 8px', '400 17px/1.5', '#2b0e22', esc(t))).join('\n')}
+${l.code ? `<tr><td style="padding:6px 28px 8px"><div style="background:#fde3e7;padding:14px 18px;font:800 34px/1.1 ${F};letter-spacing:6px;color:#2b0e22">${esc(l.code)}</div></td></tr>` : ''}
 ${l.quote ? `<tr><td style="padding:6px 28px 8px"><div style="background:#fde3e7;padding:14px 18px;font:400 17px/1.45 ${F};color:#2b0e22">${esc(l.quote).replace(/\n/g, '<br>')}</div></td></tr>` : ''}
 ${l.links ? l.links.map(([t, u]) => row('4px 28px 8px', '400 17px/1.45', '#2b0e22', `<a href="${esc(u)}" style="color:#2b0e22;font-weight:700">${esc(t)}</a>`)).join('\n') : ''}
 ${l.button ? `<tr><td style="padding:14px 28px 26px"><a href="${esc(l.button[1])}" style="display:inline-block;background:#ffd62e;color:#2b0e22;font:700 18px/1 ${F};text-decoration:none;padding:17px 28px;border-radius:10px;border-bottom:4px solid #dba900">${esc(l.button[0])}</a></td></tr>` : ''}
@@ -36,7 +39,7 @@ ${l.small ? row('0 28px 30px', '400 14px/1.5', '#6b4f62', esc(l.small)) : ''}
 <p style="max-width:520px;margin:14px auto 0;font:400 13px/1.5 ${F};color:#6b4f62">Вход Б, квартири под наем без посредник. Никога не искаме парола или пари с писмо.${l.stop ? ` <a href="${stopUrl(l.stop)}" style="color:#6b4f62">${stopText(l.stop)}</a>` : ''}</p>
 </td></tr></table></body></html>`
 
-export const plain = (l: Letter) => [l.title, '', ...l.text, ...(l.quote ? ['', `„${l.quote}“`] : []), ...(l.links ? ['', ...l.links.map(([t, u]) => `${t}: ${u}`)] : []), ...(l.button ? ['', `${l.button[0]}: ${l.button[1]}`] : []), ...(l.small ? ['', l.small] : []), '', 'Вход Б, квартири под наем без посредник. Никога не искаме парола или пари с писмо.', ...(l.stop ? [`${stopText(l.stop)}: ${stopUrl(l.stop)}`] : [])].join('\n')
+export const plain = (l: Letter) => [l.title, '', ...l.text, ...(l.code ? ['', l.code] : []), ...(l.quote ? ['', `„${l.quote}“`] : []), ...(l.links ? ['', ...l.links.map(([t, u]) => `${t}: ${u}`)] : []), ...(l.button ? ['', `${l.button[0]}: ${l.button[1]}`] : []), ...(l.small ? ['', l.small] : []), '', 'Вход Б, квартири под наем без посредник. Никога не искаме парола или пари с писмо.', ...(l.stop ? [`${stopText(l.stop)}: ${stopUrl(l.stop)}`] : [])].join('\n')
 
 /* ───── писмата за входа: пращат се по повикване от Supabase Auth ───── */
 export type AuthMail = { token: string; token_hash: string; email_action_type: string; token_new?: string; token_hash_new?: string }
@@ -46,6 +49,7 @@ const key = (hash: string, kind: string) => `${SITE}/az?pismo=${encodeURICompone
 export function authLetters(user: { email: string; new_email?: string }, d: AuthMail): { to: string; letter: Letter }[] {
   const kind = d.email_action_type
   const one = (letter: Letter, to = user.email) => [{ to, letter }]
+  if (kind === 'signup' && d.token) return one({ subject: `${d.token} е кодът ти за Вход Б`, title: 'Кой е?', text: ['Някой, вероятно ти, направи профил във Вход Б с този имейл. Натисни копчето или напиши кода там, където те питаме за него.'], code: d.token, button: ['Аз съм', key(d.token_hash, kind)], small: 'Ако не си ти, не прави нищо. Без потвърждение профилът не работи.' })
   if (kind === 'signup' || kind === 'invite') return one({ subject: 'Потвърди имейла си за Вход Б', title: 'Кой е?', text: ['Някой, вероятно ти, направи профил във Вход Б с този имейл. Натисни копчето и вратата е отворена.'], button: ['Аз съм', key(d.token_hash, kind)], small: 'Ако не си ти, не прави нищо. Без потвърждение профилът не работи.' })
   if (kind === 'recovery') return one({ subject: 'Нова парола за Вход Б', title: 'Нов ключ', text: ['Поиска нова парола за профила си. Натисни копчето и я избери.'], button: ['Избери нова парола', key(d.token_hash, kind)], small: 'Ако не си го искал ти, не прави нищо. Старата парола си остава.' })
   if (kind === 'magiclink' || kind === 'email') return one({ subject: 'Вход във Вход Б', title: 'Вратата е отворена', text: ['Натисни копчето и влизаш без парола.'], button: ['Влез', key(d.token_hash, kind)], small: 'Линкът работи само веднъж.' })

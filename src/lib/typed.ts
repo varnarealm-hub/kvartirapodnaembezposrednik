@@ -12,12 +12,20 @@ const touched = (el: Box) =>
       : el.value !== el.defaultValue
 const taken = (el: Box) => Object.keys(el).some((k) => k.startsWith('__react'))
 
-export function remember(root: HTMLElement) {
+/** Копче, натиснато, преди да има кой да го чуе. Връзките и формите работят и без нас, копчетата не. */
+export function listen(root: HTMLElement) {
+  let last: HTMLButtonElement | null = null
+  const hear = (e: Event) => { const b = (e.target as Element | null)?.closest?.('button'); if (b && b.type === 'button') last = b }
+  root.addEventListener('click', hear, true)
+  return () => { root.removeEventListener('click', hear, true); return last }
+}
+
+export function remember(root: HTMLElement, pressed: HTMLButtonElement | null = null) {
   const got = [...root.querySelectorAll<Box>('input, textarea, select')].filter(touched).map((el) => ({ el, value: el.value, on: isTick(el) && el.checked }))
   const wait = (frame: number): void => {
     // след като React поеме полетата, оставяме още един миг, за да минат и началните им ефекти
-    if (got.some((x) => x.el.isConnected && !taken(x.el)) && frame < 240) requestAnimationFrame(() => wait(frame + 1))
-    else setTimeout(give, 60)
+    if ((got.some((x) => x.el.isConnected && !taken(x.el)) || (pressed?.isConnected && !Object.keys(pressed).some((k) => k.startsWith('__react')))) && frame < 240) requestAnimationFrame(() => wait(frame + 1))
+    else setTimeout(() => { give(); if (pressed?.isConnected) setTimeout(() => pressed.click(), 60) }, 60)
   }
   const give = () => {
     const live = got.filter((x) => x.el.isConnected)
@@ -30,5 +38,5 @@ export function remember(root: HTMLElement) {
       el.dispatchEvent(new Event(isList(el) ? 'change' : 'input', { bubbles: true }))
     }
   }
-  return () => { if (got.length) requestAnimationFrame(() => wait(0)) }
+  return () => { if (got.length || pressed) requestAnimationFrame(() => wait(0)) }
 }

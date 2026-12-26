@@ -7,7 +7,7 @@ import './styles/pages.css'
 import { createRoot, hydrateRoot } from 'react-dom/client'
 import App from './App'
 import { lock } from './lib/lock'
-import { remember } from './lib/typed'
+import { listen, remember } from './lib/typed'
 import { prepare } from './router/config'
 
 if (import.meta.env.PROD && import.meta.env.VITE_DEMO !== '1') lock()
@@ -16,9 +16,11 @@ if (import.meta.env.PROD && import.meta.env.VITE_DEMO !== '1') lock()
 const el = document.getElementById('app')!
 const base = __BASE_PATH__ === '/' ? '' : __BASE_PATH__
 const path = import.meta.env.VITE_DEMO === '1' ? '/' : location.pathname.slice(base.length).replace(/\/$/, '') || '/'
+const heard = listen(el)
 const start = () => {
+  const pressed = heard()
   if (!el.firstElementChild || el.dataset.put !== path) return createRoot(el).render(<App />)
-  const give = remember(el)
+  const give = remember(el, pressed)
   hydrateRoot(el, <App />, { onRecoverableError: (e) => console.warn('повторно рисуване:', e) })
   give()
 }

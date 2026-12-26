@@ -1,5 +1,3 @@
-import qrcode from 'qrcode-generator'
-import { useMemo } from 'react'
 import { Link, useParams } from 'react-router'
 import { SITE_URL } from '../adres'
 import { shortUrl } from '../lib/short'
@@ -11,19 +9,8 @@ import { eur, floorText, freeFrom, num } from '../lib/format'
 import { listingUrl } from '../lib/slug'
 import { useApp, useLoad } from '../state'
 import { Icon } from '../ui/icons'
+import { Qr } from '../ui/Qr'
 import { Loading, Missing } from './Misc'
-
-qrcode.stringToBytes = (s) => [...new TextEncoder().encode(s)]
-
-export function Qr({ text, size, level = 'M' }: { text: string; size?: number; level?: 'L' | 'M' }) {
-  const d = useMemo(() => {
-    const q = qrcode(0, level); q.addData(text); q.make()
-    const k = q.getModuleCount(); let p = ''
-    for (let y = 0; y < k; y++) for (let x = 0; x < k; x++) if (q.isDark(y, x)) p += `M${x} ${y}h1v1h-1z`
-    return { p, k }
-  }, [text, level])
-  return <svg viewBox={`-1 -1 ${d.k + 2} ${d.k + 2}`} width={size} height={size} role="img" aria-label={`QR код към ${text}`} shapeRendering="crispEdges"><rect x="-1" y="-1" width={d.k + 2} height={d.k + 2} fill="#fff" /><path d={d.p} fill="#2b0e22" /></svg>
-}
 
 function Paper({ l, tabs = 9, torn = 0, qr = 128 }: { l: Listing; tabs?: number; torn?: number; qr?: number }) {
   // кодът на примерния афиш води при хазяите, а не до обява, която я няма

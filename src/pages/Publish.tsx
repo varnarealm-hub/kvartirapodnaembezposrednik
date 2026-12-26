@@ -1,39 +1,55 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api'
-import { errorText, type Listing, type ListingFields, type Photo, type PlaceInfo } from '../api/types'
+import { errorText, type Listing, type ListingFields, type Photo, type PlaceInfo, type PublishResult } from '../api/types'
 import { cityByName } from '../data/cities'
 import { CityOptions } from '../ui/CityOptions'
-import { BUILDS, ENERGY, FLAGS, FURNISHED, HEATING, KINDS, KIND_KEYS, PERKS, PERK_KEYS, type Build, type Energy, type Heating } from '../data/dict'
+import { BUILDS, ENERGY, FURNISHED, HEATING, flagsText, KINDS, KIND_KEYS, PERKS, PERK_KEYS, type Build, type Energy, type Heating } from '../data/dict'
 import { addDays, dayShort, eur, time, ymd } from '../lib/format'
 import { useApp, useLoad } from '../state'
 import { Field, Pic, Pick, PickMany, Stepper, Switch } from '../ui/bits'
+import { Ask, Fixes } from '../ui/Fixes'
 import { Icon } from '../ui/icons'
 import { ListingCard } from '../ui/ListingCard'
+import { Paste } from '../ui/Paste'
+import { tell } from '../lib/razkaz'
+import { listingUrl } from '../lib/slug'
 import { YearCostChart } from '../ui/YearCost'
 import { Loading } from './Misc'
 
 const KEY = 'vhodb-chernova'
-const START: ListingFields = { kind: 'two', city: 'Варна', district: '', title: null, about: null, area: 60, floor: 3, floors: 8, build: 'panel', price: 0, deposit: 0, fee: 0, bills_summer: null, bills_winter: null, heating: 'ac', furnished: 'full', perks: [], pets: 'ask', smoking: false, students: true, registration: true, max_people: null, min_months: 12, free_from: ymd(new Date()), energy_class: null, energy_kwh: null }
+// Фактите за жилището започват празни: каквото стои готово, лесно остава и невярно
+const START: ListingFields = { kind: 'two', city: 'Варна', district: '', title: null, about: null, area: 0, floor: null, floors: null, build: null, price: 0, deposit: 0, fee: 0, bills_summer: null, bills_winter: null, heating: null, furnished: 'full', perks: [], pets: 'ask', smoking: false, students: true, registration: true, max_people: null, min_months: 12, free_from: ymd(new Date()), energy_class: null, energy_kwh: null }
 const STEPS = ['Жилището', 'Цената', 'Правилата', 'Снимките', 'Огледите', 'Преглед'] as const
+/** За примерната карта и подсказката, докато площта още не е написана */
+const USUAL: Record<ListingFields['kind'], number> = { room: 16, studio: 40, two: 62, three: 88, four: 115, maison: 120, house: 120 }
+type Draft = { f: Partial<ListingFields>; place?: PlaceInfo; id?: string; wait?: boolean }
+/** Черновата стои в телефона. wait: чакаме профил, за да продължим към снимките. */
+const readDraft = (): Draft | null => { try { const x = JSON.parse(localStorage.getItem(KEY) ?? 'null'); return x ? (x.f ? x : { f: x }) : null } catch { return null } }
 const digits = (v: string) => { const s = v.replace(/\D/g, ''); return s ? Number(s) : null }
 
 export function Publish() {
   const { id: editId } = useParams()
   const { me, needMe, toast, oops } = useApp()
   const nav = useNavigate()
-  const [step, setStep] = useState(0)
-  const [f, setF] = useState<ListingFields>(() => { if (editId) return START; try { const s = localStorage.getItem(KEY); return s ? { ...START, ...JSON.parse(s) } : START } catch { return START } })
-  const [place, setPlace] = useState<PlaceInfo>({ address: null, bell: null, note: null })
+  const [params] = useSearchParams()
+  // „Поправи текста“ отваря направо нужната стъпка: /pusni/…?stapka=3
+  const [step, setStep] = useState(() => Math.min(Math.max(Number(params.get('stapka') ?? 1) - 1, 0), editId ? 5 : 0))
+  const [draft] = useState(() => (editId ? null : readDraft()))
+  const [f, setF] = useState<ListingFields>({ ...START, ...draft?.f })
+  const [place, setPlace] = useState<PlaceInfo>(draft?.place ?? { address: null, bell: null, note: null })
   const [id, setId] = useState<string | undefined>(editId)
   const [photos, setPhotos] = useState<Photo[]>([])
   const [up, setUp] = useState(0)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const [done, setDone] = useState<{ code: string; review: 'ok' | 'hold'; flags: string[] } | null>(null)
+  const [done, setDone] = useState<PublishResult | null>(null)
+  const [wrote, setWrote] = useState('')
   const top = useRef<HTMLDivElement>(null)
 
-  const old = useLoad(async () => (editId ? ((await api.mine()).find((l) => l.id === editId) ?? null) : null), [editId, me?.id])
+  const old = useLoad(async () => (editId ? ((await api.mine()).find((l) => l.id === editId) ?? (me?.admin ? await api.listing(editId) : null)) : null), [editId, me?.id])
+  // домоуправителят поправя чужда обява: само я записва, без да я пуска от името на собственика
+  const theirs = !!old.data && !!me && old.data.owner_id !== me.id
   useEffect(() => {
     const l = old.data
     if (!l) return
@@ -41,15 +57,23 @@ export function Publish() {
     setPhotos(l.photos); setId(l.id)
     api.place(l.id).then((p) => p && setPlace(p), () => {})
   }, [old.data])
-  useEffect(() => { if (!editId) try { localStorage.setItem(KEY, JSON.stringify(f)) } catch { /* без памет */ } }, [f, editId])
+  const wait = useRef(!!draft?.wait)
+  const keep = () => { if (!editId) try { localStorage.setItem(KEY, JSON.stringify({ f, place, id, wait: wait.current } satisfies Draft)) } catch { /* без памет */ } }
+  useEffect(keep, [f, place, id, editId]) // eslint-disable-line react-hooks/exhaustive-deps
+  // затворил е страницата по средата: снимките му са още тук
+  useEffect(() => { if (me && !id && draft?.id) api.mine().then((x) => { const l = x.find((y) => y.id === draft.id && y.status === 'draft'); if (l) { setId(l.id); setPhotos(l.photos) } }, () => {}) }, [me?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  // профилът е готов, тук или през писмото: продължаваме от снимките
+  useEffect(() => { if (me && wait.current && !editId) { wait.current = false; void go(3) } }, [me?.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const set = (p: Partial<ListingFields>) => { setErr(''); setF((x) => ({ ...x, ...p })) }
   const city = cityByName(f.city)
-  const hint = useLoad(() => (f.kind === 'room' ? Promise.resolve(null) : api.priceCheck(f.city, f.kind, f.area).catch(() => null)), [f.city, f.kind, f.area])
-  const preview = useMemo(() => ({ ...f, price: f.price || hint.data?.mid || 0, id: id ?? 'new', code: 'NOVA', owner_id: me?.id ?? '', status: 'draft', review: 'ok', flags: [], views: 0, saves: 0, created_at: '', published_at: null, confirmed_at: new Date().toISOString(), district: f.district || 'квартал', photos, owner: { ...(me ?? { id: '', name: 'Ти', patch: 'roza', rings_got: 0, rings_answered: 0, answer_minutes: null, created_at: '' }), owner_checked_at: me?.owner_checked_at ?? null } }) as Listing, [f, photos, me, id, hint.data])
+  const size = f.area || USUAL[f.kind]
+  const hint = useLoad(() => (f.kind === 'room' ? Promise.resolve(null) : api.priceCheck(f.city, f.kind, size).catch(() => null)), [f.city, f.kind, size])
+  const preview = useMemo(() => ({ ...f, area: size, price: f.price || hint.data?.mid || 0, id: id ?? 'new', code: 'NOVA', owner_id: me?.id ?? '', status: 'draft', review: 'ok', flags: [], views: 0, saves: 0, created_at: '', published_at: null, confirmed_at: new Date().toISOString(), district: f.district || 'квартал', photos, owner: { ...(me ?? { id: '', name: 'Ти', patch: 'roza', rings_got: 0, rings_answered: 0, answer_minutes: null, created_at: '' }), owner_checked_at: me?.owner_checked_at ?? null } }) as Listing, [f, size, photos, me, id, hint.data])
 
   const problem = (s: number): string => {
     if (s === 0 && !f.district.trim()) return 'Избери квартал.'
+    if (s === 0 && !f.area) return 'Напиши площта.'
     if (s === 0 && (f.area < 6 || f.area > 600)) return 'Провери квадратурата.'
     if (s === 0 && f.floor != null && f.floors != null && f.floor > f.floors) return 'Етажът е по-висок от сградата.'
     if (s === 1 && (f.price < 30 || f.price > 20000)) return 'Напиши месечния наем.'
@@ -62,7 +86,7 @@ export function Publish() {
   const go = async (n: number) => {
     if (n > step) {
       for (let s = step; s < n; s++) { const p = problem(s); if (p) { setStep(s); setErr(p); return } }
-      if (n >= 3 && !me) { needMe('Обявата ти е запазена. За снимките ти трябва профил.', () => setStep(3)); return }
+      if (n >= 3 && !me) { wait.current = true; keep(); needMe('Обявата ти е запазена. За снимките ти трябва профил.', undefined, '/pusni'); return }
       if (n >= 3) { setBusy(true); try { await persist() } catch (e) { setErr(errorText(e)); oops(e); setBusy(false); return } setBusy(false) }
     }
     setErr(''); setStep(n); top.current?.scrollIntoView({ block: 'start' })
@@ -77,18 +101,41 @@ export function Publish() {
     for (const file of list) { try { const p = await api.addPhoto(pid, file, pos++); setPhotos((x) => [...x, p]) } catch (e) { oops(e) } setUp((n) => n - 1) }
   }
   const move = (i: number, d: number) => setPhotos((x) => { const y = [...x]; const [p] = y.splice(i, 1); y.splice(i + d, 0, p!); void api.sortPhotos(y.map((q) => q.id)).catch(oops); return y })
-  const publish = async () => {
+  // щом екранът се смени, а не преди това: иначе телефонът задържа старото място и новото заглавие излиза извън екрана
+  const shown = useRef(done)
+  useLayoutEffect(() => { if (shown.current !== done) { shown.current = done; scrollTo(0, 0) } }, [done])
+  const publish = async (mine?: boolean) => {
     setBusy(true)
-    try { const pid = await persist(); const r = await api.publish(pid); setDone(r); try { localStorage.removeItem(KEY) } catch { /* без памет */ } scrollTo(0, 0) } catch (e) { setErr(errorText(e)); toast(errorText(e), { bad: true }) } finally { setBusy(false) }
+    if (theirs) { try { await persist(); toast('Запазено. Собственикът ще научи какво е поправено.'); void nav(listingUrl(old.data!)) } catch (e) { setErr(errorText(e)); oops(e) } finally { setBusy(false) } return }
+    try { const pid = await persist(); const r = await api.publish(pid, mine); setDone((d) => ({ ...r, cleaned: r.cleaned || d?.cleaned })); if (r.review !== 'ask' && r.review !== 'fix') try { localStorage.removeItem(KEY) } catch { /* без памет */ } } catch (e) { setErr(errorText(e)); toast(errorText(e), { bad: true }) } finally { setBusy(false) }
   }
 
   if (editId && old.loading) return <div className="wrap band"><Loading /></div>
+  if (done?.review === 'ask') return (
+    <section className="band"><div className="wrap donepage">
+      <Ask big flags={done.flags} why={done.why} busy={busy} onYes={() => void publish(true)}
+        other={done.flags.includes('broker_words') ? <><button type="button" className="link" onClick={() => { setDone(null); setStep(2) }}>Ще поправя текста</button></> : done.flags.includes('agency_name') ? <Link className="link" to="/az#ime">Ще сменя името на профила</Link> : null} />
+      <div className="previewcard"><ListingCard l={{ ...preview, code: done.code }} /></div>
+    </div></section>
+  )
+  if (done?.review === 'fix') return (
+    <section className="band"><div className="wrap donepage">
+      <div className="stack" style={{ '--g': '24px' } as CSSProperties}>
+        <h1>{done.flags.length === 1 ? 'Още една поправка' : 'Още малко поправки'}</h1>
+        <p className="lead">Обявата е запазена. Щом я оправиш, светва веднага, без да чакаш някого.</p>
+        <Fixes l={{ id, code: done.code }} flags={done.flags} why={done.why} onStep={(n) => { setDone(null); setStep(n) }} />
+        <div className="row"><button type="button" className="btn lg" disabled={busy} onClick={() => void publish()}><Icon name="lamp" />Пусни пак</button><Link className="btn lg quiet" to="/az">По-късно</Link></div>
+      </div><div className="previewcard"><ListingCard l={{ ...preview, code: done.code }} /></div>
+    </div></section>
+  )
   if (done) return (
     <section className="band"><div className="wrap donepage">
       <div className="stack" style={{ '--g': '20px' } as CSSProperties}>
         <h1>{done.review === 'ok' ? 'Прозорецът ти светна' : 'Бабите искат да погледнат'}</h1>
-        {done.review === 'ok' ? <p className="lead">Обявата е на сайта. Щом някой звънне, ще го видиш в домофона.</p>
-          : <><p className="lead">Обявата е запазена, но първо ще я прегледа човек. Причината:</p><ul className="ticks">{done.flags.map((x) => <li key={x}><Icon name="eye" />{FLAGS[x] ?? x}</li>)}</ul></>}
+        {done.review === 'ok' ? <><p className="lead">Обявата е на сайта. Щом някой звънне, ще го видиш в домофона.</p>
+          {done.cleaned && <p className="note"><b>Махнахме телефона, имейла или линка от текста,</b> за да не ти звънят агенции. Наемателите ги виждат, щом им отвориш. Телефонът се пише във <Link to="/az">визитката ти</Link>.</p>}
+          {done.flags.includes('too_cheap') && <p className="note">Цената е много под обичайната за града, затова до нея има предупреждение към наемателите. Ако имаш грешка в числото, <Link to={`/pusni/${id}?stapka=2`}>поправи го</Link>.</p>}</>
+          : <p className="lead">Обявата е запазена, но първо ще я прегледа човек: {flagsText(done.flags)}.</p>}
         <div className="row"><Link className="btn lg" to={`/o/${done.code}`}>Виж обявата</Link>{done.review === 'ok' && <Link className="btn lg line" to={`/afish/${done.code}`}><Icon name="print" />Афиш за блока</Link>}</div>
       </div><div className="previewcard"><ListingCard l={{ ...preview, code: done.code }} /></div>
     </div></section>
@@ -98,19 +145,20 @@ export function Publish() {
     <section className="publish" ref={top}>
       <div className="wrap publish-in">
         <div className="stack" style={{ '--g': '26px' } as CSSProperties}>
-          <h1 className="h2">{editId ? 'Промени обявата' : 'Пусни обява'}</h1>
+          <h1 className="h2">{theirs ? `Обявата на ${old.data!.owner.name}` : editId ? 'Промени обявата' : 'Пусни обява'}</h1>
           <ol className="stepbar" aria-label="Стъпки">{STEPS.map((t, i) => <li key={t} className={i < step ? 'past' : i === step ? 'now' : ''}><button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => void go(i)}><i className="num">{i + 1}</i><span>{t}</span></button></li>)}</ol>
 
           {step === 0 && <>
+            {!editId && <Paste city={city} onPhotos={() => void go(3)} onRead={({ fields, address }) => { set({ ...fields, ...(fields.price !== undefined && { deposit: fields.deposit ?? fields.price }) }); if (address) setPlace((x) => ({ ...x, address: x.address || address })) }} />}
             <fieldset className="field"><legend className="label">Какво даваш</legend><Pick name="kind" label="Вид" options={KIND_KEYS.map((k) => [k, KINDS[k].one] as const)} value={f.kind} onChange={(kind) => set({ kind })} /></fieldset>
             <div className="cols2">
               <Field id="p-city" label="Град"><select id="p-city" className="in" value={f.city} onChange={(e) => set({ city: e.target.value, district: '' })}><CityOptions /></select></Field>
               <Field id="p-dist" label="Квартал"><input id="p-dist" className="in" list="dlist" value={f.district} maxLength={60} onChange={(e) => set({ district: e.target.value })} placeholder="Започни да пишеш" /><datalist id="dlist">{city?.districts.map((d) => <option key={d.name} value={d.name} />)}</datalist></Field>
             </div>
             <div className="cols3">
-              <Field id="p-area" label="Площ"><div className="unit"><input id="p-area" className="in" inputMode="numeric" value={f.area || ''} onChange={(e) => set({ area: digits(e.target.value) ?? 0 })} /><span>м²</span></div></Field>
-              <Field id="p-floor" label="Етаж"><input id="p-floor" className="in" inputMode="numeric" value={f.floor ?? ''} onChange={(e) => set({ floor: digits(e.target.value) })} /></Field>
-              <Field id="p-floors" label="От общо"><input id="p-floors" className="in" inputMode="numeric" value={f.floors ?? ''} onChange={(e) => set({ floors: digits(e.target.value) })} /></Field>
+              <Field id="p-area" label="Площ"><div className="unit"><input id="p-area" className="in" inputMode="numeric" placeholder={String(USUAL[f.kind])} value={f.area || ''} onChange={(e) => set({ area: digits(e.target.value) ?? 0 })} /><span>м²</span></div></Field>
+              <Field id="p-floor" label="Етаж"><input id="p-floor" className="in" inputMode="numeric" placeholder="3" value={f.floor ?? ''} onChange={(e) => set({ floor: digits(e.target.value) })} /></Field>
+              <Field id="p-floors" label="От общо"><input id="p-floors" className="in" inputMode="numeric" placeholder="8" value={f.floors ?? ''} onChange={(e) => set({ floors: digits(e.target.value) })} /></Field>
             </div>
             <fieldset className="field"><legend className="label">Строителство</legend><Pick name="build" options={Object.entries(BUILDS) as [Build, string][]} value={f.build} onChange={(build) => set({ build })} /></fieldset>
             <fieldset className="field"><legend className="label">Има</legend><PickMany options={PERK_KEYS.map((k) => [k, PERKS[k]] as const)} value={f.perks} onChange={(perks) => set({ perks })} /></fieldset>
@@ -144,7 +192,8 @@ export function Publish() {
             <div className="switches"><Switch checked={f.registration} onChange={(registration) => set({ registration })}><b>Давам съгласие за адресна регистрация</b></Switch><Switch checked={f.students} onChange={(students) => set({ students })}><b>Подходяща е за студенти</b></Switch><Switch checked={f.smoking} onChange={(smoking) => set({ smoking })}><b>Може да се пуши вътре</b></Switch></div>
             <div className="row between"><span className="label">Най-много хора</span><Stepper label="Най-много хора" min={1} max={12} value={f.max_people ?? 2} onChange={(max_people) => set({ max_people })} /></div>
             <Field id="p-title" label="Едно изречение за нея" hint={`${(f.title ?? '').length} от 70 знака`}><input id="p-title" className="in" maxLength={70} value={f.title ?? ''} onChange={(e) => set({ title: e.target.value || null })} placeholder="Пет минути пеша до Морската градина" /></Field>
-            <Field id="p-about" label="Разкажи я, както би я разказал на приятел" hint="Без телефони: ще ги видят само хората, на които отвориш."><textarea id="p-about" className="in" maxLength={2000} rows={6} value={f.about ?? ''} onChange={(e) => set({ about: e.target.value || null })} placeholder="Живяхме тук шест години. Сутрин слънцето влиза в кухнята, а съседите са тихи…" /></Field>
+            <Field id="p-about" label="Разкажи я, както би я разказал на приятел" hint="Телефонът и имейлът излизат от текста сами: хората ги виждат, след като им отвориш."><textarea id="p-about" className="in" maxLength={2000} rows={6} value={f.about ?? ''} onChange={(e) => set({ about: e.target.value || null })} placeholder="Живяхме тук шест години. Сутрин слънцето влиза в кухнята, а съседите са тихи…" /></Field>
+            {(!f.about?.trim() || f.about === wrote) && <div className="row"><button type="button" className="btn quiet sm" onClick={() => { const about = tell(f); setWrote(about); set({ about }) }}><Icon name="pencil" />{wrote && f.about === wrote ? 'Напиши го пак' : 'Напиши го вместо мен'}</button><span className="hint">{wrote && f.about === wrote ? 'Добави и нещо, което знаеш само ти.' : 'От това, което вече попълни.'}</span></div>}
           </>}
 
           {step === 3 && <>
@@ -156,14 +205,14 @@ export function Publish() {
           {step === 4 && id && <SlotEditor listingId={id} />}
 
           {step === 5 && <>
-            <p className="lead">Така ще я видят хората. Ако всичко е вярно, светвай прозореца.</p>
+            <p className="lead">{theirs ? 'Така ще изглежда, като я запазиш.' : 'Така ще я видят хората. Ако всичко е вярно, светвай прозореца.'}</p>
             <ul className="ticks"><li><Icon name="check" />{KINDS[f.kind].one}, {f.district}, {f.city}, {f.area} м²</li><li><Icon name="check" />{eur(f.price)} на месец, депозит {f.deposit ? eur(f.deposit) : 'няма'}</li><li><Icon name={photos.length >= 3 ? 'check' : 'eye'} />{photos.length} снимки</li><li><Icon name={f.about ? 'check' : 'eye'} />{f.about ? 'Има описание' : 'Няма описание. С него звънят повече хора.'}</li></ul>
           </>}
 
           {err && <p className="err" role="alert">{err}</p>}
           <div className="row between pub-nav">
             {step > 0 ? <button type="button" className="btn quiet lg" onClick={() => void go(step - 1)}>Назад</button> : <button type="button" className="btn quiet lg" onClick={() => nav(-1)}>Откажи</button>}
-            {step < 5 ? <button type="button" className="btn lg grow" disabled={busy || up > 0} onClick={() => void go(step + 1)}>{step === 4 ? 'Към прегледа' : 'Напред'}</button> : <button type="button" className="btn lg grow" disabled={busy} onClick={publish}><Icon name="lamp" />Пусни обявата</button>}
+            {step < 5 ? <button type="button" className="btn lg grow" disabled={busy || up > 0} onClick={() => void go(step + 1)}>{step === 4 ? 'Към прегледа' : 'Напред'}</button> : <button type="button" className="btn lg grow" disabled={busy} onClick={() => void publish()}>{theirs ? 'Запази промените' : <><Icon name="lamp" />Пусни обявата</>}</button>}
           </div>
         </div>
         <aside className="previewcard" aria-label="Как изглежда"><ListingCard l={preview} /></aside>

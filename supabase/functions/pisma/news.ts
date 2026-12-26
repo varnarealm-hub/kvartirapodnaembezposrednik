@@ -7,6 +7,8 @@ export type News = {
   card: { work?: string; people?: number; pets?: string; about?: string } | null; home: Home | null
   /** Само при „Получихме сигнала ти“: кое писмо от „Контакти“ потвърждаваме */
   letter?: string
+  /** Решението го е взела програма. Законът иска да го кажем. */
+  auto?: boolean | null
 }
 
 const KIND: Record<string, string> = { room: 'стая', studio: 'едностаен', two: 'двустаен', three: 'тристаен', four: 'четиристаен', maison: 'мезонет', house: 'къща' }
@@ -23,22 +25,55 @@ const more = (h: Home | null): [string, string] => ['Виж другите', h ?
 
 /** Същите причини като FLAGS в src/data/dict.ts */
 export const WHY: Record<string, string> = {
-  broker_words: 'в текста има думи на посредник', photo_twin: 'снимка се повтаря в обява на друг човек', too_cheap: 'цената е под 40% от средната за града',
-  reported: 'трима или повече съседи са сигнализирали', hate_words: 'в текста има отказ заради произход или вяра',
+  fee_words: 'в текста се иска комисион или платен оглед', scam_words: 'в текста се искат пари преди оглед', hate_words: 'в текста има отказ заради произход или вяра', bad_word: 'в текста има забранен израз',
+  photo_twin: 'снимка се повтаря в обява на друг човек', banned_phone: 'телефонът е на спрян профил', too_many_flats: 'един човек предлага прекалено много жилища',
+  said_rented: 'няколко души казаха, че вече е отдадена', said_price: 'няколко души казаха, че цената е друга',
+  broker_words: 'в текста има дума като от агенция', agency_name: 'името на профила прилича на фирма', agency_mail: 'имейлът на профила прилича на агенция', many_flats: 'един човек предлага повече жилища от обичайното',
+  reported: 'няколко души са сигнализирали', too_cheap: 'цената е много под обичайната за града', same_address: 'същият адрес стои и в обява на друг човек', copy_text: 'същият текст стои и в обява на друг човек',
 }
-const APPEAL = 'Не приемаш решението? До шест месеца ни пиши от „Контакти“ и ще погледнем пак, безплатно е. Можеш да се обърнеш и към съд или към орган за решаване на спорове извън съда.'
+/** За тези само питаме „Жилището твое ли е?“. Същите като ASK в src/data/dict.ts. */
+export const ASKED = ['broker_words', 'agency_name', 'agency_mail', 'many_flats']
+const APPEAL = 'Не приемаш решението? До шест месеца ни пиши от „Контакти“ и ще погледне човек, безплатно е. Можеш да се обърнеш и към съд или към орган за решаване на спорове извън съда.'
+/** Какво е пипнал домоуправителят в чужда обява. Същите думи като в дневника (src/desk/words.ts). */
+export const FIELD: Record<string, string> = {
+  kind: 'вид', city: 'град', district: 'квартал', title: 'заглавие', about: 'описание', area: 'площ', floor: 'етаж', floors: 'етажи', build: 'строителство', price: 'наем', deposit: 'депозит', fee: 'такса вход', bills_summer: 'летни сметки', bills_winter: 'зимни сметки',
+  heating: 'отопление', furnished: 'обзавеждане', perks: 'екстри', pets: 'любимци', smoking: 'пушене', students: 'студенти', registration: 'адресна регистрация', max_people: 'брой хора', min_months: 'най-малко за', free_from: 'свободна от', energy_class: 'енергиен клас', energy_kwh: 'разход на енергия',
+  rented: 'отбелязана е като отдадена', paused: 'приспана е', draft: 'върната е в чернови',
+}
+const pl = (n: number, a: string, b: string) => `${String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0')}\u00a0${n === 1 ? a : b}`
+
+/** Седмицата в няколко изречения. Числата идват готови от базата. */
+function digest(body: string | null): Letter {
+  let d: Record<string, number> = {}
+  try { d = JSON.parse(body ?? '{}') } catch { /* отчет без числа */ }
+  const n = (k: string) => Number(d[k]) || 0
+  const did = [n('refused') && `не пусна ${pl(n('refused'), 'обява', 'обяви')}`, n('stopped') && `свали ${pl(n('stopped'), 'обява', 'обяви')}`, n('banned') && `спря ${pl(n('banned'), 'профил', 'профила')}`].filter(Boolean)
+  return {
+    subject: 'Седмицата във Вход Б', title: 'Седмицата във входа',
+    text: [
+      `Нови хора: ${n('people')}. Общо: ${n('all')}.`, `Нови обяви: ${n('new')}. Светят сега: ${n('live')}. Отдадени тази седмица: ${n('rented')}.`, `Звънения: ${n('rings')}. Отворени врати: ${n('open')}. Огледи: ${n('seen')}.`,
+      did.length ? `Сайтът сам ${did.join(', ').replace(/, ([^,]*)$/, ' и $1')}. Причините са в дневника и всичко може да се върне.` : 'Сайтът не е спирал нищо.',
+      n('letters') ? `От теб се чака отговор на ${pl(n('letters'), 'писмо', 'писма')}.` : 'От теб не се чака нищо.',
+    ],
+    button: ['Отвори пулта', `${SITE}/domoupravitel${n('letters') ? '?t=pisma' : ''}`], small: 'Колко често идва това писмо се сменя от „Правила“ в пулта.',
+  }
+}
 
 function one(n: News): Letter | null {
   const h = n.home; const who = n.who ?? 'Някой'; const talk = `${SITE}/domofon/${n.ring}`
-  if (n.kind === 'letter') return { subject: 'Ново писмо от сайта', title: 'Ново писмо', text: ['Дойде през „Контакти“.'], quote: n.body ?? '', button: ['Отвори кутията', `${SITE}/domoupravitel`] }
-  if (n.kind === 'proof') return { subject: 'Документ чака проверка', title: 'Документ за собственост', text: [h ? `Дойде документ от собственика на ${full(h)}.` : 'Собственик прати документ.', 'Файлът се трие веднага след решението ти.'], button: ['Прегледай', `${SITE}/domoupravitel`] }
+  if (n.kind === 'letter') return { subject: 'Ново писмо от сайта', title: 'Ново писмо', text: ['Дойде през „Контакти“.'], quote: n.body ?? '', button: ['Отвори кутията', `${SITE}/domoupravitel?t=pisma`], small: 'Сигнал за незаконно съдържание се гледа възможно най-скоро, а на въпрос за лични данни се отговаря до един месец. Затова тези писма идват веднага.' }
+  if (n.kind === 'digest') return digest(n.body)
+  if (n.kind === 'removed') return { subject: 'Обявата ти е изтрита', title: 'Обявата ти е изтрита', text: ['Изтрихме твоя обява. Решението взе човек. Коя и защо:'], quote: n.body ?? undefined, button: ['Виж правилата', `${SITE}/pravila-za-sadarzhanie`], small: APPEAL }
+  if (n.kind === 'proof') return { subject: 'Документ чака проверка', title: 'Документ за собственост', text: [h ? `Дойде документ от собственика на ${full(h)}.` : 'Собственик прати документ.', 'Файлът се трие веднага след решението ти.'], button: ['Прегледай', `${SITE}/domoupravitel?t=pisma`] }
   if (n.kind === 'proof_ok') return { subject: 'Вече си проверен собственик', title: 'Проверен собственик', text: ['Документът е наред. Табелката вече стои на обявите ти, а файлът е изтрит.'], button: ['Към профила', `${SITE}/az`] }
   if (n.kind === 'proof_no') return { subject: 'Документът не стигна за проверката', title: 'Документът не мина', text: ['Файлът е изтрит. Можеш да пратиш друг от профила си.'], quote: n.body ?? undefined, button: ['Към профила', `${SITE}/az`] }
   if (n.kind === 'ack') {
     const code = n.body?.match(/^\/o\/([a-z0-9]{6})$/i)?.[1]
     return { subject: 'Получихме сигнала ти', title: 'Сигналът е при нас', text: [code ? `За обява ${code.toUpperCase()}. Ще го прочете човек и ще ти пишем какво сме решили.` : 'Ще го прочете човек и ще ти пишем какво сме решили.'], small: 'Ако сигналът не е от теб, някой е сгрешил имейла си. Не прави нищо.' }
   }
-  if (n.kind === 'banned') return { subject: 'Профилът ти във Вход Б е спрян', title: 'Профилът ти е спрян', text: ['Спряхме профила и обявите ти. Решението взе човек. Причината:'], quote: n.body ?? undefined, button: ['Пиши ни', `${SITE}/kontakti`], small: APPEAL }
+  if (n.kind === 'banned') return n.auto
+    ? { subject: 'Профилът ти във Вход Б е спрян', title: 'Профилът ти е спрян', text: ['Профилът и обявите ти са спрени. Решението взе програма, по това, което са отговорили други хора в сайта. Причината:'], quote: n.body ?? undefined, button: ['Виж и възрази', `${SITE}/az`], small: `Ако има грешка, връщаш профила си веднъж с едно натискане. ${APPEAL}` }
+    : { subject: 'Профилът ти във Вход Б е спрян', title: 'Профилът ти е спрян', text: ['Спряхме профила и обявите ти. Решението взе човек. Причината:'], quote: n.body ?? undefined, button: ['Пиши ни', `${SITE}/kontakti`], small: APPEAL }
   if (n.kind === 'unbanned') return { subject: 'Профилът ти пак е отворен', title: 'Профилът ти пак е отворен', text: ['Погледнахме решението още веднъж и върнахме профила ти, заедно с обявите, които бяха спрени с него. Извинявай за чакането.'], button: ['Моите обяви', `${SITE}/az`] }
   if (n.kind === 'message') return { subject: `${who} ти писа`, title: `${who} ти писа`, text: [h ? `За ${full(h)}.` : ''].filter(Boolean), quote: n.note ?? n.body ?? undefined, button: ['Отговори', talk], small: 'Отговаря се от копчето. Писма до този адрес никой не чете.' }
   if (!h) return null
@@ -58,14 +93,20 @@ function one(n: News): Letter | null {
   if (n.kind === 'slept') return { subject: 'Обявата ти заспа', title: 'Обявата ти заспа', text: [`21 дни никой не потвърди обявата за ${full(h)}, и тя вече не се вижда. Ако още е свободно, събуди я с едно натискане.`], button: ['Събуди я', `${SITE}/az`] }
   if (n.kind === 'review_ok') return { subject: 'Обявата ти свети', title: 'Обявата ти свети', text: [`Прегледахме обявата за ${full(h)}. Всичко е наред и хората вече я виждат.`], button: ['Виж я', `${SITE}/o/${h.code}`] }
   if (n.kind === 'held') {
-    const why = (n.body ?? '').split(',').map((x) => WHY[x]).filter(Boolean).join(', ')
-    return { subject: `Обявата ти чака преглед: ${brief(h)}`, title: 'Обявата ти чака преглед', text: [`Автоматична проверка скри обявата за ${full(h)}${why ? `: ${why}` : ''}.`, 'Ще я погледне човек. Ако причината е в текста, поправи го и я пусни пак.'], button: ['Към обявата', `${SITE}/az`], small: 'Мислиш, че проверката греши? Пиши ни от „Контакти“.' }
+    const flags = (n.body ?? '').split(',').filter((x) => WHY[x])
+    const why = flags.map((x) => WHY[x]).join(', ')
+    if (flags.length && flags.every((x) => ASKED.includes(x))) return { subject: `Жилището твое ли е? ${cap(brief(h))}`, title: 'Жилището твое ли е?', text: [`Програма забеляза нещо в обявата за ${full(h)}: ${why}. Тук обяви пускат само собственици, затова питаме.`, 'Дотогава обявата не се вижда. Отговаряш с едно натискане и пак свети.'], button: ['Отговори', `${SITE}/az`], small: 'Имаш пълномощно от собственика? И това е отговор.' }
+    return { subject: `Обявата ти е скрита: ${brief(h)}`, title: 'Обявата ти е скрита', text: [`Автоматична проверка скри обявата за ${full(h)}${why ? `: ${why}` : ''}.`, 'Поправи я и я пусни пак. Светва веднага, без да чакаш човек.'], button: ['Виж какво да поправиш', `${SITE}/az`], small: 'Мислиш, че проверката греши? Пиши ни от „Контакти“ и ще погледне човек.' }
   }
-  if (n.kind === 'review_no') return { subject: 'Обявата ти е спряна', title: 'Обявата ти е спряна', text: [`Спряхме обявата за ${full(h)}. Решението взе човек. Причината:`], quote: n.body ?? 'Обявата не отговаря на правилата.', button: ['Виж правилата', `${SITE}/pravila-za-sadarzhanie`], small: APPEAL }
-  if (n.kind === 'report_yes') return { subject: 'Сигналът ти помогна', title: 'Спряхме я', text: [`Прегледахме сигнала ти и спряхме обявата за ${full(h)}. Благодарим, че каза на бабите.`], button: ['Към сайта', `${SITE}/tarsi`] }
+  if (n.kind === 'review_no') return n.auto
+    ? { subject: 'Обявата ти е спряна', title: 'Обявата ти е спряна', text: [`Обявата за ${full(h)} е спряна. Решението взе програма, след като различни хора съобщиха за нея. Причината:`], quote: n.body ?? 'Обявата не отговаря на правилата.', button: ['Към обявата', `${SITE}/az`], small: `Ако има грешка, от „Моите обяви“ виждаш как да я върнеш. ${APPEAL}` }
+    : { subject: 'Обявата ти е спряна', title: 'Обявата ти е спряна', text: [`Спряхме обявата за ${full(h)}. Решението взе човек. Причината:`], quote: n.body ?? 'Обявата не отговаря на правилата.', button: ['Виж правилата', `${SITE}/pravila-za-sadarzhanie`], small: APPEAL }
+  if (n.kind === 'edited') { const what = (n.body ?? '').split(/,\s*/).map((x) => FIELD[x]).filter(Boolean).join(', '); return { subject: 'Поправка в обявата ти', title: 'Поправка в обявата ти', text: [`Домоуправителят промени обявата за ${full(h)}${what ? `: ${what}` : ''}.`, 'Виж дали всичко е вярно. Ако не е, смени го или ни пиши.'], button: ['Към обявата', `${SITE}/az`] } }
+  if (n.kind === 'how_was') return { subject: `Кой те посрещна? ${cap(brief(h))}`, title: 'Кой те посрещна?', text: [`Имаше оглед за ${full(h)}, при ${who}. Кажи ни с едно натискане: собственик, брокер или никой не дойде.`, 'Така следващият ще знае на кого звъни.'], button: ['Отговори', talk], small: 'Отговорът ти не се показва на другата страна.' }
+  if (n.kind === 'report_yes') return { subject: 'Сигналът ти помогна', title: 'Спряхме я', text: [`Обявата за ${full(h)} вече не се вижда. Благодарим, че каза на бабите.`], button: ['Към сайта', `${SITE}/tarsi`] }
   if (n.kind === 'report_no') return { subject: 'Погледнахме сигнала ти', title: 'Обявата остава', text: [`Прегледахме обявата за ${full(h)} и не намерихме нарушение.`], button: ['Пиши ни още', `${SITE}/kontakti?za=illegal&ot=/o/${h.code}`], small: APPEAL }
-  if (n.kind === 'hold') return { subject: `Обява чака преглед: ${brief(h)}`, title: 'Обява чака преглед', text: [`${cap(full(h))}, ${eur(h.price)}, ${m2(h.area)}. Докато не я пуснеш, никой не я вижда.`], button: ['Прегледай', `${SITE}/domoupravitel`] }
-  if (n.kind === 'report') return { subject: `Сигнал за обява: ${brief(h)}`, title: 'Някой каза на бабите', text: [`Има сигнал за ${full(h)}, ${eur(h.price)}.`], quote: n.body ?? undefined, button: ['Виж сигнала', `${SITE}/domoupravitel`] }
+  if (n.kind === 'hold') return { subject: `Обява чака преглед: ${brief(h)}`, title: 'Обява чака преглед', text: [`${cap(full(h))}, ${eur(h.price)}, ${m2(h.area)}. Докато не я пуснеш, никой не я вижда.`], button: ['Прегледай', `${SITE}/domoupravitel?t=obyavi`] }
+  if (n.kind === 'report') return { subject: `Сигнал за обява: ${brief(h)}`, title: 'Някой каза на бабите', text: [`Има сигнал за ${full(h)}, ${eur(h.price)}.`], quote: n.body ?? undefined, button: ['Виж сигнала', `${SITE}/domoupravitel?t=pisma`] }
   if (n.kind === 'match') return { subject: `Светна нова: ${full(h)}, ${eur(h.price)}`, title: 'Светна нов прозорец', text: [`${cap(full(h))}, ${m2(h.area)}, ${eur(h.price)} на месец.`, `Пишем ти, защото пазиш търсенето „${n.body}“.`], button: ['Виж я', `${SITE}/o/${h.code}`] }
   return null
 }

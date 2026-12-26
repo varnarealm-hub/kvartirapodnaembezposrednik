@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { api, demo } from '../api'
 import type { Card, Listing, Ring } from '../api/types'
 import { ago, answerTime } from '../lib/format'
@@ -11,7 +11,7 @@ import { Icon } from './icons'
 
 /** Домофонът: звъниш, питат те „Кой е?“, отварят ти. */
 export function Intercom({ l }: { l: Listing }) {
-  const { me, needMe, toast, oops, tick, favs, toggleFav } = useApp()
+  const { me, needMe, gate, toast, oops, tick, favs, toggleFav } = useApp()
   const nav = useNavigate()
   const [step, setStep] = useState<null | 'card' | 'note'>(null)
   const [note, setNote] = useState('')
@@ -27,8 +27,21 @@ export function Intercom({ l }: { l: Listing }) {
   const was = useRef(ring?.status)
   useEffect(() => { if (was.current === 'ringing' && ring?.status === 'open') { buzz('open'); toast(`${name} ти отвори.`) } was.current = ring?.status }, [ring?.status, name, toast])
 
+  // щом профилът е готов, тук или през писмото (?zvan), човекът продължава да звъни, без да натиска пак
+  const { pathname, search } = useLocation()
+  const back = /[?&]zvan/.test(search)
+  const want = useRef(back)
+  useEffect(() => { if (!gate && !me && !back) want.current = false }, [gate]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!want.current || !me) return
+    want.current = false
+    if (back) void nav(pathname, { replace: true, preventScrollReset: true })
+    if (own) return
+    void Promise.all([api.card(), api.rings()]).then(([c, r]) => { card.set(c); if (!r.some((x) => x.listing_id === l.id && x.tenant_id === me.id)) setStep(cardReady(c) ? 'note' : 'card') }, oops)
+  }, [me?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const press = () => {
-    if (!needMe('За да звъннеш, кажи кой си.', () => setStep(null))) return
+    if (!me) want.current = true
+    if (!needMe('За да звъннеш, кажи кой си.', undefined, `${pathname}?zvan=1`)) return
     setStep(cardReady(card.data) ? 'note' : 'card')
   }
   const ringNow = async () => {

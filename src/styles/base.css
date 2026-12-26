@@ -110,6 +110,7 @@ button.chip:hover, a.chip:hover { background: color-mix(in srgb, var(--bg2) 88%,
 .tag.lamp { background: #ffd62e; color: #2b0e22; }
 .tag.brick { background: #d5330f; color: #fff; }
 .tag.white { background: #fff; color: #2b0e22; }
+body .tag.soft { background: var(--bg2); color: var(--ink); }
 .dot { display: inline-grid; place-items: center; min-width: 21px; height: 21px; padding: 0 6px; border-radius: 11px; background: #d5330f; color: #fff; font-weight: 800; font-size: 13px; line-height: 1; }
 
 .note { padding: 14px 16px; border-radius: 10px; background: var(--roza-soft); font-size: 16px; line-height: 1.42; }

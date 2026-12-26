@@ -191,6 +191,8 @@
   .abc { columns: 3; }
 }
 @media (max-width: 640px) {
+  /* двете копчета се събират на един ред и със заместника на шрифта, затова не подскачат */
+  .phead .btn.lg { padding-inline: 14px; }
   .phead-in { grid-template-columns: minmax(0, 1fr); }
   .phead-text { padding-block: 16px 0; }
   .phead-art { width: 200px; justify-self: end; margin-block: 0 -4px; }

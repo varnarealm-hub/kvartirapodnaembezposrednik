@@ -1,10 +1,11 @@
+import { ASK, FIX } from '../data/dict'
 import { buildExamples } from '../data/examples'
 import { addDays, ymd } from '../lib/format'
 import { matches, sorted } from '../lib/match'
 import type { Patch } from '../art/util'
 import {
-  ApiError, type Api, type Card, type Letter, type Listing, type ListingFields, type Me, type Message, type Notice, type Person, type Photo, type PlaceInfo,
-  type Proof, type Report, type Ring, type SavedSearch, type Site, type Slot, type Topic, type Viewing,
+  ApiError, type Api, type Card, type Human, type Letter, type Listing, type LogRow, type Me, type Message, type Notice, type Person, type Photo, type PlaceInfo,
+  type Proof, type Report, type Ring, type Rules, type SavedSearch, type Says, type Site, type Slot, type Topic, type Viewing,
 } from './types'
 
 /** Демо: всичко живее в паметта на страницата. Хазяите отговарят сами след няколко секунди. */
@@ -51,10 +52,12 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
   const asleep = clone(listings[3]!)
   Object.assign(asleep, { id: 'd-asleep', code: 'MRA7KD', owner_id: maria.id, owner: maria, district: 'Трошево', title: 'Двустаен до пазара, първи етаж', price: 410, deposit: 410, status: 'paused', confirmed_at: iso(60 * 24 * 23), views: 212, saves: 6 })
   listings.push(asleep)
-  // две обяви чакат домоуправителя
-  const hold = (src: number, id: string, owner: Person, f: Partial<Listing>) => { const l = clone(listings[src]!); Object.assign(l, { id, code: id.toUpperCase().slice(-6), owner_id: owner.id, owner, status: 'active', review: 'hold', example: true, confirmed_at: iso(90) }, f); listings.push(l) }
-  hold(8, 'd-hold01', zlati, { district: 'Изток', title: 'ТОП ОФЕРТА! Луксозен двустаен', about: 'Агенция „Топ Имоти“ предлага луксозен апартамент. Комисион 50% от наема. Огледът се заплаща.', price: 640, flags: ['broker_words', 'photo_twin'] })
-  hold(15, 'd-hold02', ivo, { city: 'София', district: 'Лозенец', title: 'Едностаен, спешно, само днес', about: 'Продължавам образованието си в чужбина и ключовете са у мен. Преведи капаро и ти ги пращам по куриер.', price: 150, flags: ['too_cheap'] })
+  // три обяви, с които автоматът вече се е справил
+  const caught = (src: number, id: string, owner: Person, f: Partial<Listing>) => { const l = clone(listings[src]!); Object.assign(l, { id, code: id.toUpperCase().slice(-6), owner_id: owner.id, owner, status: 'draft', review: 'ok', example: true, published_at: null, created_at: iso(95), confirmed_at: iso(90) }, f); listings.push(l); people.set(owner.id, owner) }
+  caught(8, 'd-lov001', zlati, { district: 'Изток', title: 'ТОП ОФЕРТА! Луксозен двустаен', about: 'Агенция „Топ Имоти“ предлага луксозен апартамент. Комисион 50% от наема. Огледът се заплаща.', price: 640, flags: ['fee_words'] })
+  caught(15, 'd-lov002', ivo, { city: 'София', district: 'Лозенец', title: 'Едностаен, спешно, само днес', about: 'В чужбина съм и ключовете са у мен. Преведи капаро и ти ги пращам по куриер.', price: 150, flags: ['scam_words'] })
+  const rumen = add(person('d-rumen', 'Румен', 'tuhla', { created_at: iso(60 * 24 * 19) }))
+  caught(20, 'd-lov003', rumen, { district: 'Възраждане', title: 'Двустаен до ключ', about: null, status: 'active', review: 'blocked', flags: ['reported'], review_note: '3 различни хора сигнализираха. Най-честата причина: обявата е от посредник.', published_at: iso(60 * 24 * 6), price: 520 })
 
   const cards = new Map<string, Card>([
     [nikol.id, { phone: '0888 555 014', work: 'Учителка по английски', people: 2, pets: 'Котка, кастрирана', smoker: false, move_in: ymd(addDays(now(), 14)), stay_months: 24, about: 'С приятеля ми търсим дом за дълго. Той е програмист и работи от вкъщи.' }],
@@ -69,12 +72,20 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
   const searches: (SavedSearch & { user_id: string })[] = [{ id: 'd-s1', user_id: nikol.id, label: 'Варна, Двустаен, до 550 €', query: { city: 'Варна', kinds: ['two'], max: 550 }, seen_at: iso(60 * 30), created_at: iso(60 * 24 * 6) }]
   const reports: Report[] = [
     { id: 'd-r1', listing_id: 'ex-0014', reason: 'rented', note: 'Звънях, каза, че е дадена от миналата седмица.', created_at: iso(130), listing: null, reporter: 'Георги' },
-    { id: 'd-r2', listing_id: 'd-hold01', reason: 'broker', note: 'Същата квартира я видях в сайта на агенция.', created_at: iso(75), listing: null, reporter: 'Силвия' },
   ]
   const proofs: Proof[] = [{ id: 'd-p1', owner_id: 'ex-o0003', listing_id: 'ex-0003', created_at: iso(200), url: null, owner: 'Димитър', listing: null }]
   const bans = new Map<string, { banned_at: string; note: string | null }>()
+  const votes: { ring: string; by: string; about: string; says: Says; at: string }[] = []
+  const limits = new Map<string, { max_live: number | null; max_year: number | null }>()
+  const admins = new Set([boss.id])
+  const chances = new Set<string>()
+  const sworn = new Map<string, string[]>()
+  let locked = false
+  const rules: Rules = { auto: true, open_publish: true, open_ring: true, max_live: 3, max_year: 5, top_live: 10, top_year: 15, stop_reports: 3, stop_votes: 2, cheap: 0.4, mail: 'week', per_day: 60, blocklist: [{ kind: 'phone', value: '0899 000 111', note: 'Топ Имоти', created_at: iso(60 * 24 * 4) }] }
+  const logs: Omit<LogRow, 'user' | 'home' | 'by'>[] = []
+  const write = (what: string, user_id: string | null, listing_id: string | null, note: string | null, auto = true, minAgo = 0) => { logs.unshift({ id: ++seq, at: iso(minAgo), auto, what, user_id, listing_id, note, undone_at: null }) }
   const letters: Letter[] = [{ id: 'p0', topic: 'question', name: 'Деница', email: 'denitsa@primer.bg', body: 'Здравейте! Мога ли да пусна стая, ако и аз съм под наем в апартамента?', page: '/faq', created_at: new Date(Date.now() - 5 * 3600e3).toISOString() }]
-  const site: Site = { operator: null, operator_id: null, operator_vat: null, operator_address: null, operator_email: null, operator_phone: null }
+  const site: Site = { operator: null, operator_id: null, operator_vat: null, operator_address: null, operator_email: null, operator_phone: null, notice: null, proofs: false }
 
   const slots: SlotRow[] = []
   listings.forEach((l, i) => {
@@ -113,7 +124,17 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
   seedRing('ex-0005', nikol, nikolCard, 'Много ни хареса дворът със смокинята.', 'declined', 60 * 50)
   notify(nikol.id, 'message', 'ex-0002', g.id, 'Никакъв, и аз имам две.', 70)
   notify(nikol.id, 'opened', 'ex-0002', g.id, null, 60 * 19, true)
-  notify(boss.id, 'report', 'd-hold01', null, null, 75)
+  notify(nikol.id, 'how_was', 'ex-0002', g.id, null, 50)
+  notify(boss.id, 'digest', null, null, null, 75)
+  // какво е решил автоматът, докато домоуправителят си е пил кафето
+  write('block', boss.id, null, '0899 000 111', false, 60 * 24 * 4)
+  write('banned', 'ex-o0016', null, '2 души, с които имаш разговор в сайта, казаха, че работиш като посредник. Тук се срещат само собственици и наематели.', true, 60 * 24 * 3); logs[0]!.undone_at = iso(60 * 24 * 2); write('second_chance', 'ex-o0016', null, null, true, 60 * 24 * 2)
+  write('stopped', rumen.id, 'd-lov003', '3 различни хора сигнализираха. Най-честата причина: обявата е от посредник.', true, 60 * 26)
+  write('ring_refused', 'd-zlati', 'ex-0010', 'Имам сериозен клиент за вашия имот', true, 60 * 7)
+  write('sworn', 'ex-o0011', 'ex-0011', 'broker_words: агенция', true, 60 * 5)
+  write('refused', zlati.id, 'd-lov001', 'fee_words: комисион 50%', true, 95)
+  write('refused', ivo.id, 'd-lov002', 'scam_words: преведи капаро', true, 40)
+  logs.sort((a, b) => b.at.localeCompare(a.at))
 
   const full = (r: RingRow): Ring => {
     const mine = messages.filter((m) => m.ring_id === r.id)
@@ -141,13 +162,40 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
     : /куче|котк|любим/i.test(body) ? 'Нямам нищо против, стига да не дращи дограмата.'
     : 'Да, разбира се. Ела да видиш мястото и ще говорим спокойно.'
 
-  const meFull = (): Me | null => { const id = roleIds[role]; const p = id ? people.get(id) : null; return p ? { ...p, email: `${role}@primer.test`, admin: role === 'admin' } : null }
-  const inspect = (l: ListingFields & { title: string | null; about: string | null }) => {
+  const mailOf = (p: Person) => (Object.entries(roleIds).find(([, id]) => id === p.id)?.[0] ?? p.id.replace(/^(d|ex)-/, '')) + '@primer.test'
+  const meFull = (): Me | null => { const id = roleIds[role]; const p = id ? people.get(id) : null; return p ? { ...p, email: mailOf(p), admin: role === 'admin' } : null }
+  /** Проба на бабите от базата: тук хваща само най-честото, колкото да се види как работи */
+  const judge = (l: Listing): Record<string, string> => {
     const text = `${l.title ?? ''} ${l.about ?? ''}`.toLowerCase()
-    if (/(\+|00)?\s?(359|0)[\s\-./]?8[789]([\s\-./]?\d){7}/.test(text)) throw new ApiError('phone_in_text')
-    const clean = text.replace(/(без|не съм|не сме)\s+(\S+\s+){0,2}?(посредни|комисион|агенци|брокер)\S*/g, ' ').replace(/(посредни|агенци|брокер)\S*\s*,?\s*(моля\s+)?(да\s+)?не\s+\S*/g, ' ')
-    return /(комисион|агенци|брокер|посредни)/.test(clean) ? ['broker_words'] : []
+    const clean = text.replace(/(без|не съм|не сме|няма)\s+([а-я]+\s+){0,2}(посредни|комисион|агенци|брокер)[а-я]*(\s+и\s+(без\s+)?(посредни|комисион|агенци|брокер)[а-я]*)*/g, ' ').replace(/(посредни|агенци|брокер|комисион)[а-я]*\s*,?\s*(моля\s+)?(да\s+)?(не|няма)\s+\S*/g, ' ')
+    const out: Record<string, string> = {}
+    const fee = /комисион[а-я]*\s*(от\s+|:\s*)?(\d+\s*%|(един|половин)(\s+месечен)?(\s+наем)?|по договаряне)|огледът се заплаща|такса (за )?оглед/.exec(clean)?.[0]
+    const broker = /(комисион|агенци|брокер|посредни)[а-я]*/.exec(clean)?.[0]
+    const bad = rules.blocklist.find((b) => b.kind === 'word' && text.includes(b.value.toLowerCase()))?.value
+    const scam = /(преведи|изпрати)\s+(капаро|депозит|аванс)|(капаро|пари|депозит)\s+(преди|за)\s+оглед[а-я]*/.exec(text.replace(/(без|не)\s+([а-я]+\s+){0,2}(капаро|пари|депозит)\s+(преди|за)\s+оглед[а-я]*/g, ' '))?.[0]
+    if (fee) out.fee_words = fee; else if (broker) out.broker_words = broker
+    if (bad) out.bad_word = bad
+    if (scam) out.scam_words = scam
+    if (/имот|агенц|брокер|estate|broker/i.test(l.owner.name)) out.agency_name = l.owner.name
+    const m2 = ({ София: 9.6, Варна: 8.8, Бургас: 8.3, Пловдив: 7.4, Русе: 6.3 } as Record<string, number>)[l.city]
+    if (m2 && l.kind !== 'room' && l.price / l.area < m2 * rules.cheap) out.too_cheap = String(Math.round(m2 * l.area))
+    return out
   }
+  const need = () => { if (role !== 'admin') throw new ApiError('not_admin') }
+  const human = (p: Person): Human => {
+    const own = listings.filter((l) => l.owner_id === p.id); const c = cards.get(p.id); const b = bans.get(p.id); const lim = limits.get(p.id)
+    return { id: p.id, name: p.name, patch: p.patch, email: mailOf(p), confirmed: true, phone: c?.phone ?? null, work: c?.work ?? null, created_at: p.created_at, seen_at: iso(60 * (3 + (p.id.length * 7) % 50)), banned_at: b?.banned_at ?? null, ban_note: b?.note ?? null, checked: !!p.owner_checked_at, met_owner: p.met_owner ?? 0,
+      broker_votes: votes.filter((v) => v.about === p.id && v.says === 'broker').length, live: own.filter((l) => l.status === 'active' && l.review === 'ok').length, listings: own.length, rings: rings.filter((r) => r.tenant_id === p.id).length, twins: 0, admin: admins.has(p.id), max_live: lim?.max_live ?? null, max_year: lim?.max_year ?? null }
+  }
+  const row = (g: (typeof logs)[number]): LogRow => { const l = listings.find((x) => x.id === g.listing_id); return { ...g, by: g.auto ? null : boss.name, user: g.user_id ? people.get(g.user_id)?.name ?? null : null, home: l ? { code: l.code, kind: l.kind, city: l.city, district: l.district, price: l.price, status: l.status, review: l.review } : null } }
+  const undone = (test: (g: (typeof logs)[number]) => boolean) => { for (const g of logs) if (g.auto && !g.undone_at && test(g)) g.undone_at = iso() }
+  const wake = (l: Listing) => { l.status = 'active'; l.review = 'ok'; l.review_note = null; l.flags = []; l.confirmed_at = iso(); l.published_at ??= iso(); undone((g) => g.listing_id === l.id && ['stopped', 'paused', 'refused'].includes(g.what)) }
+  const setBan = (userId: string, on: boolean, reason?: string) => {
+    const was = bans.get(userId)
+    for (const l of listings) if (l.owner_id === userId) { if (on && l.review !== 'blocked') { l.review = 'blocked'; l.review_note = reason ?? null } else if (!on && was && l.review === 'blocked' && l.review_note === was.note) { l.review = 'ok'; l.review_note = null; l.flags = [] } }
+    if (on) bans.set(userId, { banned_at: iso(), note: reason ?? null }); else bans.delete(userId)
+  }
+  const stop = (l: Listing, note: string) => { l.review = 'blocked'; l.review_note = note; l.flags = ['reported']; write('stopped', l.owner_id, l.id, note); notify(l.owner_id, 'review_no', l.id, null, note) }
 
   return {
     mode: 'demo',
@@ -160,6 +208,8 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
     async me() { return meFull() },
     async signIn() { await wait(300); role = 'tenant'; emit('session') },
     async signUp(name) { await wait(400); nikol.name = name || nikol.name; role = 'tenant'; emit('session'); return { confirm: false } },
+    async confirmCode() { await wait(300) },
+    async sendAgain() { await wait(300) },
     async signOut() { role = 'guest'; emit('session') },
     async resetPassword() { await wait(300) },
     recovering: () => false,
@@ -185,7 +235,12 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
     },
     async favorites() { return [...(favs.get(roleIds[role] ?? '') ?? [])] },
     async setFavorite(id, on) { const k = me(); const s = favs.get(k) ?? new Set(); if (on) s.add(id); else s.delete(id); favs.set(k, s); const l = by(id); l.saves += on ? 1 : -1 },
-    async report(id, reason, note) { await wait(250); reports.unshift({ id: uid('rep'), listing_id: id, reason, note: note ?? null, created_at: iso(), listing: null, reporter: people.get(me())!.name }) },
+    async report(id, reason, note) {
+      await wait(250); const who = people.get(me())!.name
+      if (reports.some((r) => r.listing_id === id && r.reporter === who)) throw new ApiError('already_reported')
+      reports.unshift({ id: uid('rep'), listing_id: id, reason, note: note ?? null, created_at: iso(), listing: null, reporter: who })
+      if (reports.filter((r) => r.listing_id === id).length >= rules.stop_reports) stop(by(id), `${rules.stop_reports} различни хора сигнализираха. Най-честата причина: обявата не спазва правилата.`)
+    },
     seen(id) { const l = listings.find((x) => x.id === id); if (l && l.owner_id !== roleIds[role]) l.views++ },
 
     async mine() { const id = me(); return clone(listings.filter((l) => l.owner_id === id)) },
@@ -200,12 +255,19 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
     async addPhoto(id, file, pos) { const p: Photo = { id: uid('ph'), pos, url: URL.createObjectURL(file) }; const l = mineListing(id); l.photos = [...l.photos, p].sort((a, b) => a.pos - b.pos); return { ...p } },
     async removePhoto(p) { for (const l of listings) l.photos = l.photos.filter((x) => x.id !== p.id) },
     async sortPhotos(ids) { for (const l of listings) if (l.photos.some((p) => ids.includes(p.id))) l.photos = l.photos.map((p) => ({ ...p, pos: ids.indexOf(p.id) })).sort((a, b) => a.pos - b.pos) },
-    async publish(id) {
+    async publish(id, mine) {
       await wait(500); const l = mineListing(id)
       if (l.photos.length < 3) throw new ApiError('need_photos')
-      const flags = inspect(l); l.status = 'active'; l.review = flags.length ? 'hold' : 'ok'; l.flags = flags; l.confirmed_at = iso(); l.published_at ??= iso()
-      for (let d = 1; d <= 3 && !slots.some((s) => s.listing_id === id); d++) void d
-      return { review: l.review as 'ok' | 'hold', flags, code: l.code }
+      const about = l.about; l.about = about?.replace(/(на\s+)?((тел|gsm|viber)\.?\s*:?\s*)?((\+|00)\s?359|0)[\s\-./]?8[789]([\s\-./]?\d){7}/gi, 'на домофона') ?? null
+      const cleaned = l.about !== about
+      const why = judge(l); const note = (list: string[]) => list.map((k) => (why[k] ? `${k}: ${why[k]}` : k)).join(', ')
+      if (listings.filter((x) => x.owner_id === l.owner_id && x.status === 'active' && x.id !== id).length >= rules.max_live) why.many_flats = ''
+      const flags = Object.keys(why).filter((x) => !(sworn.get(id) ?? []).includes(x)); const bad = flags.filter((x) => FIX[x]); const ask = flags.filter((x) => ASK[x])
+      if (rules.auto && bad.length) { l.flags = bad; if (l.status === 'active') l.status = 'paused'; write('refused', l.owner_id, l.id, note(bad)); return { review: 'fix', flags: bad, why, cleaned, code: l.code } }
+      if (rules.auto && ask.length && !mine) { if (l.status !== 'active') l.flags = ask; return { review: 'ask', flags: ask, why, cleaned, code: l.code } }
+      if (ask.length && mine) { sworn.set(id, ask); write('sworn', l.owner_id, l.id, note(ask)); for (const x of ask) flags.splice(flags.indexOf(x), 1) }
+      l.status = 'active'; l.review = flags.length && !rules.auto ? 'hold' : 'ok'; l.flags = flags; l.confirmed_at = iso(); l.published_at ??= iso()
+      return { review: l.review as 'ok' | 'hold', flags, why, cleaned, code: l.code }
     },
     async setStatus(id, s) { const l = mineListing(id); l.status = s; if (s === 'rented') for (const r of rings) if (r.listing_id === id && r.status === 'ringing') { r.status = 'closed'; notify(r.tenant_id, 'rented', id, r.id) } emit('rings') },
     async confirm(id) { const l = mineListing(id); l.confirmed_at = iso() },
@@ -221,6 +283,7 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
       if (rings.some((r) => r.listing_id === l.id && r.tenant_id === id)) throw new ApiError('already_rang')
       const c = cards.get(id); if (!c?.work || !c.people) throw new ApiError('need_card')
       if (l.id === 'ex-0008') throw new ApiError('queue_full')
+      if (/(имам|търся)\s+([а-я]+\s+){0,3}клиент|за\s+мой\s+клиент|(съм|като)\s+брокер|от\s+агенция/i.test(`${note ?? ''} ${c.about ?? ''}`)) { write('ring_refused', id, l.id, note ?? null); throw new ApiError('broker_ring') }
       const { phone: _x, ...card } = c
       const r: RingRow = { id: uid('r'), listing_id: l.id, tenant_id: id, owner_id: l.owner_id, status: 'ringing', note: note?.trim() || null, card, created_at: iso(), answered_at: null, last_at: iso() }
       rings.push(r); notify(l.owner_id, 'ring', l.id, r.id, people.get(id)!.name); emit('rings', 'notices')
@@ -229,6 +292,15 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
     },
     async answer(id, open, text) { await wait(250); const r = ringOf(id); if (r.owner_id !== me()) throw new ApiError('not_found'); const o = people.get(r.owner_id)!; o.rings_answered++; if (open) openRing(r, text?.trim() || undefined); else { r.status = 'declined'; r.answered_at = iso(); r.last_at = iso(); notify(r.tenant_id, 'declined', r.listing_id, r.id); emit('rings', 'notices') } },
     async leave(id) { const r = ringOf(id); r.status = r.status === 'ringing' ? 'cancelled' : 'closed'; r.last_at = iso(); for (const s of slots) if (s.ring_id === id) { s.ring_id = null; s.taken = false } emit('rings') },
+    async vote(id, says) {
+      await wait(200); const r = ringOf(id); const k = me(); const about = r.owner_id === k ? r.tenant_id : r.owner_id
+      const old = votes.findIndex((v) => v.ring === id && v.by === k); if (old >= 0) votes.splice(old, 1)
+      votes.push({ ring: id, by: k, about, says, at: iso() }); people.get(about)!.met_owner = votes.filter((v) => v.about === about && v.says === 'owner').length
+      for (const x of notices) if (x.user_id === k && x.ring_id === id && x.kind === 'how_was') x.read_at ??= iso()
+      if (r.owner_id === k && (r.status === 'ringing' || r.status === 'open')) { r.status = r.status === 'open' ? 'closed' : 'declined'; r.answered_at ??= iso(); r.last_at = iso() }
+      emit('rings', 'notices')
+    },
+    async votes() { const k = me(); return Object.fromEntries(votes.filter((v) => v.by === k).map((v) => [v.ring, v.says])) },
     async contact(id) { const r = ringOf(id); if (r.status !== 'open') return null; const other = r.tenant_id === me() ? r.owner_id : r.tenant_id; return { phone: cards.get(other)?.phone ?? '0888 555 0' + String(10 + (seq % 89)), ...(places.get(r.listing_id) ?? { address: null, bell: null, note: null }) } },
     async messages(id) { ringOf(id); return clone(messages.filter((m) => m.ring_id === id)) },
     async send(id, body) {
@@ -258,20 +330,59 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
     async removeSearch(id) { searches.splice(searches.findIndex((s) => s.id === id), 1) },
     async touchSearch(id) { const s = searches.find((x) => x.id === id); if (s) s.seen_at = iso() },
 
-    async overview() { if (role !== 'admin') throw new ApiError('not_admin'); return { people: 1284, people_week: 96, live: listings.filter((l) => l.status === 'active' && l.review === 'ok').length, hold: listings.filter((l) => l.review === 'hold').length, rented: 212, rings_week: 341, opened_week: 268, reports: reports.length, proofs: proofs.length } },
+    async myBan() { const b = bans.get(roleIds[role] ?? ''); return b ? { at: b.banned_at, note: b.note, retry: !chances.has(roleIds[role]!) } : null },
+    async canRetry(id) { const l = listings.find((x) => x.id === id); return !!l && l.owner_id === roleIds[role] && l.review === 'blocked' && !chances.has(id) },
+    async secondChance(id) { await wait(); const k = me(); if (chances.has(id ?? k)) throw new ApiError('no_chance'); chances.add(id ?? k); if (id) { const l = mineListing(id); wake(l); l.flags = ['reported'] } else setBan(k, false); write('second_chance', k, id ?? null, null) },
+
+    async overview() {
+      need(); const n = (what: string) => logs.filter((g) => g.what === what && g.auto).length
+      return { people: 1284, people_week: 96, live: listings.filter((l) => l.status === 'active' && l.review === 'ok').length, live_week: 9, hold: listings.filter((l) => l.review === 'hold').length, rented: 212, rings_week: 341, opened_week: 268, seen_week: 174, reports: reports.length, proofs: proofs.length, letters: letters.length, refused_week: n('refused'), stopped_week: n('stopped') + n('paused') + n('banned'), banned: bans.size,
+        days: Array.from({ length: 30 }, (_, i) => { const w = 1 + Math.sin(i * 0.9) * 0.35 + i / 24; return { d: ymd(addDays(now(), i - 29)), people: Math.round(9 * w), listings: Math.round(1.4 * w), rings: Math.round(31 * w) } }) }
+    },
     async holds() { return clone(listings.filter((l) => l.review === 'hold' && l.status === 'active')) },
     async blocked() { return clone(listings.filter((l) => l.review === 'blocked' && !bans.has(l.owner_id))) },
     async banned() { return [...bans].map(([id, b]) => ({ id, name: people.get(id)!.name, ...b })) },
     async reports() { return reports.map((r) => ({ ...r, listing: clone(listings.find((l) => l.id === r.listing_id) ?? null) })) },
     async proofs() { return proofs.map((p) => ({ ...p, listing: clone(listings.find((l) => l.id === p.listing_id) ?? null) })) },
-    async review(id, v, reason) { await wait(); const l = by(id); l.review = v; l.review_note = v === 'blocked' ? reason ?? null : null; if (v === 'ok') l.flags = []; for (let i = reports.length - 1; i >= 0; i--) if (reports[i]!.listing_id === id) reports.splice(i, 1) },
+    async review(id, v, reason) { await wait(); const l = by(id); l.review = v; l.review_note = v === 'blocked' ? reason ?? null : null; if (v === 'ok') { l.flags = []; undone((g) => g.listing_id === l.id) } write(v === 'blocked' ? 'stopped' : 'let', l.owner_id, l.id, reason ?? null, false); for (let i = reports.length - 1; i >= 0; i--) if (reports[i]!.listing_id === id) reports.splice(i, 1) },
     async decideProof(id, ok) { await wait(); const i = proofs.findIndex((p) => p.id === id); const p = proofs[i]; if (p) { if (ok) people.get(p.owner_id)!.owner_checked_at = iso(); proofs.splice(i, 1) } },
-    async ban(userId, on, reason) {
-      const was = bans.get(userId)
-      for (const l of listings) if (l.owner_id === userId) { if (on && l.review !== 'blocked') { l.review = 'blocked'; l.review_note = reason ?? null } else if (!on && was && l.review === 'blocked' && l.review_note === was.note) { l.review = 'ok'; l.review_note = null; l.flags = [] } }
-      if (on) bans.set(userId, { banned_at: iso(), note: reason ?? null }); else bans.delete(userId)
-    },
+    async ban(userId, on, reason) { need(); if (admins.has(userId)) throw new ApiError('is_admin'); setBan(userId, on, reason); if (!on) for (const g of logs) if (g.what === 'banned' && g.user_id === userId) g.undone_at ??= iso(); write(on ? 'banned' : 'unbanned', userId, null, reason ?? null, false) },
     async closeReport(id) { reports.splice(reports.findIndex((r) => r.id === id), 1) },
+    async homes({ what = 'all', q = '', owner, from = 0 }) {
+      need(); await wait(80); const t = q.trim().toLowerCase()
+      const hit = listings.filter((l) => (!owner || l.owner_id === owner) && (what === 'all' || (what === 'live' ? l.status === 'active' && l.review === 'ok' : what === 'blocked' || what === 'hold' ? l.review === what : l.status === what))
+        && (!t || [l.code, l.city, l.district, l.title ?? ''].some((x) => x.toLowerCase().includes(t)))).sort((a, b) => b.created_at.localeCompare(a.created_at))
+      return { total: hit.length, rows: clone(hit.slice(from, from + 20)) }
+    },
+    async setHome(id, s) { need(); await wait(); const l = by(id); if (s === 'active') wake(l); else l.status = s; write('status', l.owner_id, l.id, s, false) },
+    async dropHome(id, reason) { need(); await wait(); const l = by(id); write('listing_deleted', l.owner_id, null, `${l.code}, ${l.district}, ${l.city}. ${reason}`, false); listings.splice(listings.indexOf(l), 1); for (let i = rings.length - 1; i >= 0; i--) if (rings[i]!.listing_id === l.id) rings.splice(i, 1) },
+    async people(q, what, from) {
+      need(); await wait(80); const t = q.trim().toLowerCase(); const tel = q.replace(/\D/g, '').slice(-9)
+      const hit = [...people.values()].map(human).filter((h) => (what === 'all' || (what === 'owners' ? h.listings > 0 : what === 'tenants' ? h.rings > 0 : what === 'banned' ? !!h.banned_at : what === 'admins' ? h.admin : h.broker_votes > 0 || h.twins > 0))
+        && (!t || h.name.toLowerCase().includes(t) || h.email.includes(t) || (tel.length >= 8 && h.phone?.replace(/\D/g, '').endsWith(tel)) || listings.some((l) => l.owner_id === h.id && l.code.toLowerCase() === t))).sort((a, b) => b.created_at.localeCompare(a.created_at))
+      return { total: hit.length, rows: hit.slice(from, from + 30) }
+    },
+    async person(id) { need(); const p = people.get(id); if (!p) throw new ApiError('not_found'); return { ...human(p), twins_list: [], votes: votes.filter((v) => v.about === id).map((v) => ({ says: v.says, at: v.at, by: people.get(v.by)!.name, as_owner: rings.find((r) => r.id === v.ring)?.owner_id === v.by })), log: logs.filter((g) => g.user_id === id).map(row) } },
+    async setPerson(id, s) {
+      need(); await wait(); const p = people.get(id)!
+      if (s.name) p.name = s.name
+      if (s.checked !== undefined) p.owner_checked_at = s.checked ? iso() : null
+      if (s.admin !== undefined) { if (id === boss.id) throw new ApiError('is_admin'); if (s.admin) admins.add(id); else admins.delete(id) }
+      if (s.max_live !== undefined || s.max_year !== undefined) limits.set(id, { ...(limits.get(id) ?? { max_live: null, max_year: null }), ...('max_live' in s && { max_live: s.max_live ?? null }), ...('max_year' in s && { max_year: s.max_year ?? null }) })
+      write('person', id, null, Object.entries(s).map(([k, v]) => `${k}: ${v ?? 'по правилото'}`).join(', '), false)
+    },
+    async dropPerson(id) { need(); if (admins.has(id)) throw new ApiError('is_admin'); write('person_deleted', null, null, people.get(id)?.name ?? null, false); for (let i = listings.length - 1; i >= 0; i--) if (listings[i]!.owner_id === id) listings.splice(i, 1); for (let i = rings.length - 1; i >= 0; i--) if (rings[i]!.tenant_id === id || rings[i]!.owner_id === id) rings.splice(i, 1); people.delete(id) },
+    async log(what, before) { need(); await wait(80); return logs.filter((g) => (!before || g.id < before) && (what === 'all' || (what === 'auto' ? g.auto : what === 'mine' ? !g.auto : what === 'stops' ? ['stopped', 'paused', 'banned'].includes(g.what) : what === 'asked' ? g.what === 'sworn' : ['refused', 'ring_refused'].includes(g.what)))).slice(0, 40).map(row) },
+    async undo(id) { need(); await wait(); const g = logs.find((x) => x.id === id); if (!g || g.undone_at) throw new ApiError('not_found'); if (g.what === 'banned') setBan(g.user_id!, false); else wake(by(g.listing_id!)); g.undone_at = iso(); write(g.what === 'banned' ? 'unbanned' : 'status', g.user_id, g.listing_id, g.what === 'banned' ? null : 'active', false) },
+    async rules() { need(); return clone(rules) },
+    async saveRules(s) { need(); await wait(); Object.assign(rules, s); write('rules', boss.id, null, Object.entries(s).map(([k, v]) => `${k}: ${v}`).join(', '), false) },
+    async block(kind, value, note) { need(); await wait(); const v = value.trim(); if (v.length < 3 || (kind === 'phone' && v.replace(/\D/g, '').length < 8)) throw new ApiError('bad_rule'); rules.blocklist.unshift({ kind, value: v, note: note?.trim() || null, created_at: iso() }); write('block', boss.id, null, v, false) },
+    async unblock(kind, value) { need(); rules.blocklist = rules.blocklist.filter((b) => b.kind !== kind || b.value !== value); write('unblock', boss.id, null, value, false) },
+    async lockState() { return locked ? 'on' : 'off' },
+    async lockStart() { await wait(); return { id: 'k1', uri: 'otpauth://totp/primer?secret=PRIMERPRIMERPRIM&issuer=Vhod-B', secret: 'PRIMERPRIMERPRIM' } },
+    async lockCode() { await wait(); locked = true },
+    async lockOff() { await wait(); locked = false },
+    async reportNow() { need(); await wait(); notify(boss.id, 'digest', null, null); emit('notices') },
     async write(l) { letters.unshift({ ...l, id: 'p' + letters.length, created_at: new Date().toISOString() }) },
     async letters() { return [...letters] },
     async closeLetter(id) { letters.splice(letters.findIndex((x) => x.id === id), 1) },

@@ -1,5 +1,5 @@
 // Пази черупката на сайта, за да се отваря и в асансьора. Обявите и съобщенията идват винаги пресни.
-const V = 'vhod-b-81729e41d4'
+const V = 'vhod-b-7fe4854012'
 const HOME = new URL('./', self.registration.scope).href
 self.addEventListener('install', (e) => e.waitUntil(caches.open(V).then((c) => c.add(HOME)).then(() => self.skipWaiting())))
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('vhod-b-') && k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())))
