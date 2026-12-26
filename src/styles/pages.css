@@ -5,8 +5,8 @@
 .phead { background: var(--roza-soft); }
 .phead-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px clamp(24px, 5vw, 72px); align-items: end; }
 .phead-text { display: grid; gap: 16px; padding-block: 22px clamp(36px, 4vw, 56px); align-content: end; }
-.phead h1 { font-size: clamp(40px, 5.7vw, 80px); line-height: 0.9; max-width: 17ch; }
-.phead .lead { max-width: 52ch; }
+.phead h1 { font-size: clamp(40px, 5.7vw, 80px); line-height: 0.9; max-width: 7.5em; }
+.phead .lead { max-width: 30.2em; }
 .phead-art { width: clamp(190px, 27vw, 350px); margin-bottom: 0; align-self: end; margin-block: 28px -4px; }
 .phead-meta { font-weight: 650; }
 .phead .searchbox { max-width: 720px; }
@@ -63,7 +63,7 @@
 .tipc.big { grid-column: span 2; grid-row: span 2; }
 .tipc.big a { height: 100%; grid-template-rows: 1fr auto auto; }
 .tipc.big .tipc-pic svg { width: 58%; }
-.tipc.big h3 { font: 900 clamp(32px, 3vw, 42px)/0.95 'Sofia Sans Extra Condensed Variable', 'Sofia tesen zamestnik', 'Arial Narrow', sans-serif; letter-spacing: -0.008em; }
+.tipc.big h3 { font: 900 clamp(32px, 3vw, 42px)/0.95 'Sofia Sans Extra Condensed Variable', 'Sofia tesen zamestnik', 'Sofia tesen zamestnik R', 'Arial Narrow', sans-serif; letter-spacing: -0.008em; }
 
 .askcard { display: grid; align-content: center; gap: 10px; padding: 26px 24px; border-radius: 6px; background: var(--roza-soft); color: var(--ink); text-decoration: none; font-weight: 600; line-height: 1.4; }
 .askcard b { font-size: 36px; }
@@ -83,7 +83,7 @@
 .howlist.plain li { display: block; counter-increment: s; position: relative; padding: 0 0 0 50px; opacity: 1; }
 .howlist.plain li::before { content: counter(s); position: absolute; left: 0; top: 0; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 6px; background: var(--roza-soft); color: var(--ink); font: 900 23px/1 'Sofia Sans Extra Condensed Variable', sans-serif; }
 .howlist.plain h3 { font-size: 20px; }
-.howlist.plain p { color: inherit; max-width: 52ch; }
+.howlist.plain p { color: inherit; max-width: 30.2em; }
 .two-ways { display: grid; grid-template-columns: 1fr 1fr; gap: 40px clamp(32px, 6vw, 96px); }
 
 /* Таблици */
@@ -123,7 +123,7 @@
 /* Градът под обявите */
 .cityguide { padding-top: 20px; }
 .cityguide h2:not(.h3):not(.label) { font-size: clamp(34px, 3.9vw, 54px); }
-.cityguide .stack > p { max-width: 62ch; font-size: 18.5px; line-height: 1.52; }
+.cityguide .stack > p { max-width: 36em; font-size: 18.5px; line-height: 1.52; }
 .cg-money { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px clamp(28px, 5vw, 72px); align-items: center; }
 .cg-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cg-nums li { display: grid; gap: 2px; padding: 16px 18px 18px; background: var(--bg2); border-radius: 8px; }
@@ -152,7 +152,7 @@
 .wins > div { position: relative; padding-left: 58px; }
 .wins > div::before { content: ''; position: absolute; left: 0; top: 2px; width: 38px; height: 36px; border-radius: 3px; background: linear-gradient(var(--art-white), var(--art-white)) center / 3px 100% no-repeat, linear-gradient(var(--art-white), var(--art-white)) center / 100% 3px no-repeat, var(--roza); box-shadow: 0 0 0 4px var(--roza-soft); }
 .wins dt { font-size: 21px; font-weight: 750; line-height: 1.2; }
-.wins dd { max-width: 52ch; }
+.wins dd { max-width: 30.2em; }
 .flyerhold { min-height: 420px; }
 .sampleflyer { display: grid; gap: 14px; justify-items: center; margin: 0; }
 .prose > .tablewrap { margin-block: 4px; }

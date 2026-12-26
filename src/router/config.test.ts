@@ -52,10 +52,16 @@ describe('каквото Readdy търси', () => {
   it('нашите стилове влизат след неговите', () => {
     expect(read('src/index.css')).not.toMatch(/^@import/m)
     const main = read('src/main.tsx')
-    for (const f of ['fonts', 'tokens', 'base', 'app', 'pages']) expect(main.indexOf(`./styles/${f}.css`)).toBeGreaterThan(main.indexOf("import './index.css'"))
+    for (const f of ['tokens', 'base', 'app', 'pages']) expect(main.indexOf(`./styles/${f}.css`)).toBeGreaterThan(main.indexOf("import './index.css'"))
     // а ако все пак дойдат след нашите, „body“ отпред пази заглавията и връзките
     const base = read('src/styles/base.css')
     for (const t of ['h1', 'h2', 'h3', 'a']) expect(base).toMatch(new RegExp(`body ${t}[ ,{]`))
+  })
+  it('буквите стоят в самата страница и смяната на стила не ги тегли наново', () => {
+    expect(read('src/main.tsx')).not.toContain("import './styles/fonts.css'")
+    for (const f of ['index.html', 'public/saveti.html', 'public/dogovor.html']) expect(read(f)).toMatch(/<style id="shrift">[^<]*Sofia Sans Extra Condensed Variable/)
+    // широчина в „ch“ се мени, щом пристигне истинският шрифт, и редовете подскачат
+    for (const f of ['base', 'app', 'pages']) expect(read(`src/styles/${f}.css`)).not.toMatch(/[\d.]ch\b/)
   })
 })
 

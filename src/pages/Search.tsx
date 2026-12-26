@@ -52,9 +52,10 @@ export function Search() {
   const top = place && queryPath(q) === cityPath(city.slug)
   const crumbs: Crumb[] = place ? [['Квартири без посредник', PLACE], [city.name, cityPath(city.slug)], ...(top ? [] : [[listName(q).split(',')[0]!, queryPath(q)] as const])] : []
   const none = data && !list.length
-  const controls = !(none && place && !(everywhere.data ?? []).length)
-  // на страниците за Google първо се вижда къде си, а в търсенето първо стои полето
-  const title = <div><h1 className="h2">{top ? `${listName(q)} без посредник` : listName(q)}</h1><p className="soft">{place ? 'Направо от собственика, без агенция и без брокер. ' : ''}{loading && !data ? (place ? '' : 'Броим прозорците… ') : none ? (place ? 'Прозорците тепърва светват. ' : 'Нищо не свети. ') : `${list.length === 1 ? 'Свети' : 'Светят'} ${pl(list.length, 'прозорец', 'прозореца')}. `}{m2 ? `Обичайният наем в града е ${String(m2).replace('.', ',')}\u00a0€ на квадрат.` : ''}</p></div>
+  const lit = `${list.length === 1 ? 'Свети' : 'Светят'} ${pl(list.length, 'прозорец', 'прозореца')}.`
+  // Страниците за Google стоят мирно, докато обявите пътуват: горе пише едно и също, а подредбата излиза, когато има какво да се подрежда
+  const controls = !place || (!!data && (everywhere.data ?? []).length > 0)
+  const title = <div><h1 className="h2">{top ? `${listName(q)} без посредник` : listName(q)}</h1><p className="soft">{place ? 'Направо от собственика, без агенция и без брокер. ' : loading && !data ? 'Броим прозорците… ' : none ? 'Нищо не свети. ' : `${lit} `}{m2 ? `Обичайният наем в града е ${String(m2).replace('.', ',')}\u00a0€ на квадрат.` : ''}</p></div>
   return (
     <section className="searchpage">
       <div className="search-head"><div className="wrap stack" style={{ '--g': '16px' } as React.CSSProperties}>
@@ -69,17 +70,17 @@ export function Search() {
       </div></div>
 
       <div className="wrap search-body">
-        {(!place || controls) && <div className="row between search-title">
-          {!place && title}
-          {controls && <div className="row">
+        {controls && <div className="row between search-title">
+          {place ? <p className="lead">{none ? 'Точно тук сега не свети нищо.' : lit}</p> : title}
+          <div className="row">
             {city && hasMap(city.name) && <div className="pick two"><label><input type="radio" name="view" checked={view === 'list'} onChange={() => setView('list')} /><span><Icon name="list" />Списък</span></label><label><input type="radio" name="view" checked={view === 'map'} onChange={() => setView('map')} /><span><Icon name="map" />Квартали</span></label></div>}
             <label className="sortpick"><span className="vh">Подреди</span><select value={q.sort ?? 'new'} onChange={(e) => go({ ...q, sort: e.target.value as Query['sort'] })}><option value="new">Най-скоро потвърдени</option><option value="cheap">Най-евтини</option><option value="big">Най-големи</option>{q.near && <option value="near">Най-близо до {q.near}</option>}</select></label>
-          </div>}
+          </div>
         </div>}
 
         {view === 'map' && city && <><CityMap city={city} listings={everywhere.data ?? []} selected={q.districts ?? []} onToggle={(d) => { const has = q.districts?.includes(d); const n = has ? q.districts!.filter((x) => x !== d) : [...(q.districts ?? []), d]; const { districts: _x, ...r } = q; go(n.length ? { ...r, districts: n } : r) }} /><p className="soft small">Схема, не карта. Жълтите табелки имат свободни квартири. Натисни една или няколко.</p></>}
 
-        {error ? <Trouble onRetry={reload} /> : loading && !data ? <Loading /> : list.length ? (
+        {error ? <Trouble onRetry={reload} /> : loading && !data ? (place ? <div className="firstwin" role="status"><Windows /><p className="lead">Гледаме кои прозорци светят…</p></div> : <Loading />) : list.length ? (
           <>
             <div className="cards">{list.map((l, i) => <ListingCard key={l.id} l={l} q={q} eager={i < 6} />)}</div>
           </>
@@ -94,11 +95,16 @@ export function Search() {
   )
 }
 
+/** Парче от тихия блок. Стои на едно и също място и докато чакаме, и когато се окаже, че няма обяви. */
+function Windows({ open }: { open?: boolean }) {
+  return <svg className="tih" viewBox="0 0 300 200" aria-hidden="true">{[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => { const on = open && r === 1 && c === 2; return <g key={`${r}${c}`} transform={`translate(${c * 75} ${r * 67})`}><rect width="75" height="67" fill={`var(--p-${['roza', 'nebe', 'limon', 'lila', 'kaisia', 'shamfastak', 'beton'][(r * 5 + c * 3) % 7]})`} /><rect x="16" y="11" width="43" height="42" rx="2" fill={on ? '#fff' : 'var(--art-glass)'} />{!on && <path d="M37.5 11v42M16 30h43" stroke="var(--art-white)" strokeWidth="3" />}<rect x="12" y="53" width="51" height="5" fill="var(--art-white)" />{on && <path d="M37.5 22v20M27.5 32h20" stroke="#2b0e22" strokeWidth="5" strokeLinecap="round" />}</g> }))}</svg>
+}
+
 /** В града още няма обяви: казваме го честно и каним първия */
 function FirstWindow({ city }: { city: City }) {
   return (
     <div className="firstwin">
-      <svg className="tih" viewBox="0 0 300 200" aria-hidden="true">{[0, 1, 2].map((r) => [0, 1, 2, 3].map((c) => { const on = r === 1 && c === 2; return <g key={`${r}${c}`} transform={`translate(${c * 75} ${r * 67})`}><rect width="75" height="67" fill={`var(--p-${['roza', 'nebe', 'limon', 'lila', 'kaisia', 'shamfastak', 'beton'][(r * 5 + c * 3) % 7]})`} /><rect x="16" y="11" width="43" height="42" rx="2" fill={on ? '#fff' : 'var(--art-glass)'} />{!on && <path d="M37.5 11v42M16 30h43" stroke="var(--art-white)" strokeWidth="3" />}<rect x="12" y="53" width="51" height="5" fill="var(--art-white)" />{on && <path d="M37.5 22v20M27.5 32h20" stroke="#2b0e22" strokeWidth="5" strokeLinecap="round" />}</g> }))}</svg>
+      <Windows open />
       <div className="stack" style={{ '--g': '14px' } as React.CSSProperties}><h2>Първият прозорец {city.prep} {city.name} чака някого</h2>
         <p className="lead">Тук още няма обяви и няма да ти показваме измислени. Даваш квартира? Пусни я безплатно и ще е първата, която хората виждат. Търсиш? Запази търсенето отдолу.</p>
         <div className="row"><Link to="/pusni" className="btn lg">Пусни първата обява</Link><Link to="/dokumenti" className="btn lg quiet">Вземи договор за наем</Link></div></div>

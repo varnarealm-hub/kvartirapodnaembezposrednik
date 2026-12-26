@@ -2,12 +2,11 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
-/** В прегледа няма папка public: шрифтовете влизат в билда, а стилът ги търси до себе си */
+/** В прегледа няма папка public: шрифтовете влизат в билда */
 const demoFonts: Plugin = {
   name: 'shriftove', enforce: 'post',
-  generateBundle(_, bundle) {
+  generateBundle() {
     for (const f of readdirSync('public/shrift')) if (f.endsWith('.woff2')) this.emitFile({ type: 'asset', fileName: `shrift/${f}`, source: readFileSync(`public/shrift/${f}`) })
-    for (const a of Object.values(bundle)) if (a.type === 'asset' && a.fileName.endsWith('.css')) a.source = String(a.source).replace(/url\((['"]?)\/shrift\//g, 'url($1../shrift/')
   },
 }
 

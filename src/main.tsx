@@ -1,6 +1,5 @@
 import './index.css'
-// Редът има значение: шрифтовете, стойностите, основата, отделните части
-import './styles/fonts.css'
+// Редът има значение: стойностите, основата, отделните части. Шрифтовете (styles/fonts.css) стоят направо в страницата, слага ги npm run gotovi.
 import './styles/tokens.css'
 import './styles/base.css'
 import './styles/app.css'

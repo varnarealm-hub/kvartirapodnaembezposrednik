@@ -43,6 +43,9 @@ const index = await readFile('index.html', 'utf8')
 /** Новата версия на сайта изчиства старата от телефона */
 async function helper(names) { await writeFile(join(OUT, 'sw.js'), (await readFile('scripts/sw.js', 'utf8')).replace('__V__', createHash('sha256').update([...names].sort().join('|')).digest('hex').slice(0, 10))) }
 const THEME = /<script id="lampa">[\s\S]*?<\/script>/.exec(index)[0]
+// Шрифтовете стоят в самата страница, а не в стила. Иначе, щом приложението смени стила със своя, буквите се теглят наново и редовете подскачат.
+const letters = (await readFile('src/styles/fonts.css', 'utf8')).replace(/\/\*[\s\S]*?\*\//g, '').trim()
+const SHRIFT = (base) => `<style id="shrift">\n${letters.replaceAll("url('/shrift/", `url('${base}shrift/`)}\n</style>`
 let assets
 if (DIST) {
   const built = await readFile('dist/index.html', 'utf8')
@@ -73,6 +76,7 @@ ${seo.headHtml(head)}
 <meta name="format-detection" content="telephone=no">
 <link rel="preload" as="font" type="font/woff2" href="${BASE}/shrift/sofia-sans-extra-condensed-cyrillic-wght-normal.woff2" crossorigin>
 <link rel="preload" as="font" type="font/woff2" href="${BASE}/shrift/sofia-sans-cyrillic-wght-normal.woff2" crossorigin>
+${SHRIFT(BASE + '/')}
 ${assets.css}
 ${THEME}
 </head>
@@ -119,6 +123,7 @@ if (DIST) await page(home, homeBody, { file: 'index.html' })
 else {
   // началото идва от index.html на билда, затова текстът влиза направо в него
   const html = index.replace('<div id="app">', '<div id="app" data-put="/">').replace(/<!--nachalo-->[\s\S]*?<!--\/nachalo-->/, () => `<!--nachalo-->${homeBody}<!--/nachalo-->`).replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(home.title)}</title>`).replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${esc(home.description)}">`)
+    .replace(/<!--shrift-->[\s\S]*?<!--\/shrift-->/, () => `<!--shrift-->\n${SHRIFT('%BASE_URL%')}\n<!--/shrift-->`)
     .replace(/<!--meta-->[\s\S]*?<!--\/meta-->/, () => `<!--meta-->\n${seo.headHtml(home).split('\n').filter((l) => !/^<title>|name="description"/.test(l)).join('\n')}\n<!--/meta-->`)
   if (html !== index) await writeFile('index.html', html)
   map.push({ path: '/', lastmod: CHECKED })

@@ -4,7 +4,7 @@
 html { scroll-padding-top: 88px; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0; background: var(--bg); color: var(--ink); overflow-x: clip;
-  font: 400 17px/1.5 'Sofia Sans Variable', 'Sofia zamestnik', system-ui, sans-serif;
+  font: 400 17px/1.5 'Sofia Sans Variable', 'Sofia zamestnik', 'Sofia zamestnik R', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
 h1, h2, h3, h4, p, ul, ol, dl, dd, figure, fieldset { margin: 0; padding: 0; }
@@ -20,12 +20,12 @@ button { background: none; border: 0; padding: 0; cursor: pointer; touch-action:
 ::selection { background: var(--lamp); color: #2b0e22; }
 [hidden] { display: none !important; }
 
-.x, body h1, body h2, .h2, .h3 { font-family: 'Sofia Sans Extra Condensed Variable', 'Sofia tesen zamestnik', 'Arial Narrow', sans-serif; font-weight: 900; line-height: 0.92; letter-spacing: -0.008em; text-wrap: balance; }
+.x, body h1, body h2, .h2, .h3 { font-family: 'Sofia Sans Extra Condensed Variable', 'Sofia tesen zamestnik', 'Sofia tesen zamestnik R', 'Arial Narrow', sans-serif; font-weight: 900; line-height: 0.92; letter-spacing: -0.008em; text-wrap: balance; }
 body h1, .h1 { font-size: clamp(46px, 7.4vw, 104px); line-height: 0.86; letter-spacing: -0.014em; }
 body h2, .h2 { font-size: clamp(38px, 5vw, 68px); }
 .h3 { font-size: clamp(27px, 2.7vw, 34px); line-height: 1; font-weight: 850; }
 body h3 { font-size: 19px; line-height: 1.25; font-weight: 750; }
-.lead { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.45; max-width: 46ch; }
+.lead { font-size: clamp(18px, 1.6vw, 21px); line-height: 1.45; max-width: 26.7em; }
 .soft { color: var(--ink2); }
 .small { font-size: 15px; line-height: 1.42; }
 .hand { font-family: 'Caveat Variable', 'Caveat', cursive; font-weight: 700; }
@@ -64,7 +64,7 @@ body h3 { font-size: 19px; line-height: 1.25; font-weight: 750; }
 
 /* Полета */
 .field { display: grid; gap: 6px; align-content: start; }
-.field > label, .label, h2.label { font: 700 16px/1.35 'Sofia Sans Variable', 'Sofia zamestnik', sans-serif; letter-spacing: 0; }
+.field > label, .label, h2.label { font: 700 16px/1.35 'Sofia Sans Variable', 'Sofia zamestnik', 'Sofia zamestnik R', sans-serif; letter-spacing: 0; }
 legend { padding: 0; margin-bottom: 8px; }
 .hint { font-size: 15px; line-height: 1.4; color: var(--ink2); }
 .err { font-size: 15px; font-weight: 650; color: var(--brick-ink); }
@@ -120,7 +120,7 @@ details.q summary { display: flex; justify-content: space-between; gap: 16px; al
 details.q summary::-webkit-details-marker { display: none; }
 details.q summary::after { content: ''; width: 12px; height: 12px; flex: none; border: solid currentColor; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-3px, -3px); transition: transform 0.18s; }
 details.q[open] summary::after { transform: rotate(-135deg) translate(-3px, -3px); }
-details.q > div { padding: 0 0 22px; max-width: 66ch; }
+details.q > div { padding: 0 0 22px; max-width: 38.3em; }
 
 /* аватарът е прозорче в цвета на човека */
 .face { display: inline-grid; place-items: center; width: var(--z, 44px); height: var(--z, 44px); border-radius: 9px; background: var(--f, var(--p-roza)); color: var(--ink); font-weight: 850; font-size: calc(var(--z, 44px) * 0.46); line-height: 1; flex: none; font-family: 'Sofia Sans Extra Condensed Variable', sans-serif; }
