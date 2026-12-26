@@ -20,6 +20,12 @@ const version = (s) => /vhod-b-[0-9a-f]+/.exec(s)?.[0]
 const live = version(await fetch(`${SITE}/sw.js`, { signal: AbortSignal.timeout(15000) }).then((r) => r.text(), () => '')), here = version(await readFile(new URL('../public/sw.js', import.meta.url), 'utf8'))
 const old = !!live && live !== here
 
+/* ───── стига ли Google до картите от robots.txt: хостингът може да им е сменил адреса ───── */
+const lost = []
+for (const [, url] of (await fetch(`${SITE}/robots.txt`, { signal: AbortSignal.timeout(15000) }).then((r) => r.text(), () => '')).matchAll(/^site-?map:\s*(\S+)/gim)) {
+  if (!(await fetch(url, { signal: AbortSignal.timeout(15000) }).then(async (r) => r.ok && /^(<\?xml|https:\/\/)/.test(await r.text()), () => false))) lost.push(url)
+}
+
 /* ───── страниците ───── */
 const map = await fetch(`${SITE}/sitemap.xml`, { signal: AbortSignal.timeout(15000) }).then((r) => r.text(), () => '')
 const pages = [...map.matchAll(/<loc>https?:\/\/[^/<]+([^<]*)<\/loc>/g)].map((m) => m[1] || '/')
@@ -57,7 +63,7 @@ await browser.close()
 wrong.sort()
 wrong.unshift(...[db, karta].filter(Boolean))
 if (pages.length < 100) wrong.unshift(`картата на сайта има само ${pages.length - 3} страници`)
-const lines = [wrong.length ? `Портиерът отвори ${pages.length} страници на ${SITE}. Не са наред ${wrong.length}:` : `Портиерът отвори ${pages.length} страници на ${SITE}. Всичко е наред.`, ...wrong.slice(0, 12), ...(wrong.length > 12 ? [`и още ${wrong.length - 12}`] : []), ...(old ? ['Навън стои по-стара версия от тази в GitHub. В Readdy: Pull from GitHub, после публикувай.'] : [])]
+const lines = [wrong.length ? `Портиерът отвори ${pages.length} страници на ${SITE}. Не са наред ${wrong.length}:` : `Портиерът отвори ${pages.length} страници на ${SITE}. Всичко е наред.`, ...wrong.slice(0, 12), ...(wrong.length > 12 ? [`и още ${wrong.length - 12}`] : []), ...(old ? ['Навън стои по-стара версия от тази в GitHub. В Readdy: Pull from GitHub, после публикувай.'] : []), ...(lost.length ? [`Google не стига до ${lost.join(' и ')}. Адресът идва от robots.txt.`] : [])]
 say(lines.join('\n'))
 if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY, lines.join('\n\n') + '\n')
 if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `losho=${wrong.length}\n`)

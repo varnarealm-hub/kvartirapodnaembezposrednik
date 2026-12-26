@@ -5,5 +5,5 @@ Disallow: /az
 Disallow: /domoupravitel
 
 Sitemap: https://kvartiribezposrednik.com/sitemap.xml
-Sitemap: https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/karta/obyavi.txt
-Sitemap: https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/karta/obyavi.xml
+Site-map: https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/karta/obyavi.txt
+Site-map: https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/karta/obyavi.xml
