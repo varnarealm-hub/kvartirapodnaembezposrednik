@@ -28,7 +28,7 @@ export function Places() {
       <PageHead patch="nebe" art="kutiya" title="Квартири без посредник в цялата страна" lead={`${CITIES.length} града, един вход. Избери кутия или напиши с думи какво търсиш.`}><SearchBox /></PageHead>
       <section className="wrap band tight stack" style={{ '--g': '30px' } as CSSProperties}>
         <h2>Големите градове</h2>
-        <ul className="boxes">{BIG.map((c, i) => { const k = n(c); return <li key={c.slug}><Link to={cityPath(c.slug)} className="box" style={{ '--wall': `var(--p-${['nebe', 'limon', 'roza', 'shamfastak', 'kaisia', 'lila'][i % 6]})` } as CSSProperties}><i className="slot" /><b className="x">{c.name}</b><span>{k ? pl(k, 'квартира', 'квартири') : twoRoom(c.name) ? `двустаен около ${eur(twoRoom(c.name)!)}` : 'виж кварталите'}</span></Link></li> })}</ul>
+        <ul className="boxes">{BIG.map((c) => { const k = n(c); return <li key={c.slug}><Link to={cityPath(c.slug)} className="box"><i className="slot" /><b className="x">{c.name}</b><span>{k ? pl(k, 'квартира', 'квартири') : twoRoom(c.name) ? `двустаен около ${eur(twoRoom(c.name)!)}` : 'виж кварталите'}</span></Link></li> })}</ul>
         <h2>Още {REST.length} града</h2>
         <div className="abc">{letters.map((L) => <section key={L}><h3 className="x" aria-label={`Градове с ${L}`}>{L}</h3><ul>{REST.filter((c) => c.name[0] === L).map((c) => <li key={c.slug}><Link to={cityPath(c.slug)}>{c.name}</Link>{n(c) > 0 && <i className="cnt num">{n(c)}</i>}</li>)}</ul></section>)}</div>
         <p className="soft">Градът ти го няма? <Link className="link" to="/kontakti">Кажи ни</Link> и ще сложим кутия и за него.</p>

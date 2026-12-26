@@ -22,7 +22,7 @@ const person = (id: string, name: string, patch: Patch, extra: Partial<Person> =
 type RingRow = Omit<Ring, 'listing' | 'tenant' | 'owner' | 'unread' | 'last'>
 type SlotRow = Slot & { ring_id: string | null }
 
-export function createDemo(): Api & { role(): Role; setRole(r: Role): void; landlord: string } {
+export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare(): boolean; setBare(b: boolean): void; onBare(f: () => void): void; landlord: string } {
   const subs = new Set<(t: Topic) => void>()
   const emit = (...t: Topic[]) => t.forEach((x) => subs.forEach((f) => f(x)))
 
@@ -40,7 +40,10 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; land
   const ivo = add(person('d-ivo', 'Ивайло', 'roza', { created_at: iso(60 * 24 * 3) }))
 
   const roleIds: Record<Role, string | null> = { guest: null, tenant: nikol.id, owner: maria.id, admin: boss.id }
-  let role: Role = 'tenant'
+  // прегледът тръгва празен, какъвто е сайтът в първия ден, и по желание се пълни с измислени обяви
+  let bare = true
+  let barely = () => {}
+  let role: Role = 'guest'
   const me = () => { const id = roleIds[role]; if (!id) throw new ApiError('not_signed_in'); return id }
   const by = (id: string) => { const l = listings.find((x) => x.id === id || x.code === id.toUpperCase()); if (!l) throw new ApiError('not_found'); return l }
 
@@ -151,6 +154,9 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; land
     role: () => role,
     landlord: maria.id,
     setRole(r) { role = r; emit('session', 'rings', 'notices') },
+    bare: () => bare,
+    setBare(b) { bare = b; role = b ? 'guest' : 'tenant'; barely() },
+    onBare(f) { barely = f },
     async me() { return meFull() },
     async signIn() { await wait(300); role = 'tenant'; emit('session') },
     async signUp(name) { await wait(400); nikol.name = name || nikol.name; role = 'tenant'; emit('session'); return { confirm: false } },
@@ -169,7 +175,7 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; land
     async card() { return { ...(cards.get(me()) ?? {}) } },
     async saveCard(c) { await wait(); cards.set(me(), { ...c }) },
 
-    async search(q) { await wait(); return clone(sorted(listings.filter((l) => l.status === 'active' && l.review === 'ok' && matches(l, q)), q)) },
+    async search(q) { await wait(); return bare ? [] : clone(sorted(listings.filter((l) => l.status === 'active' && l.review === 'ok' && matches(l, q)), q)) },
     async listing(id) { await wait(80); try { return clone(by(id)) } catch { return null } },
     async queue(id) { return rings.filter((r) => r.listing_id === id && r.status === 'ringing').length + (id === 'ex-0008' ? 10 : 0) },
     async slots(id) { return slots.filter((s) => s.listing_id === id && new Date(s.starts_at) > now()).sort((a, b) => a.starts_at.localeCompare(b.starts_at)).map(({ ring_id: _r, ...s }) => ({ ...s })) },

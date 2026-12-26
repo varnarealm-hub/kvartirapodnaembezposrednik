@@ -1,3 +1,4 @@
+import { lookout } from './ground'
 import { circ, line, path, pick, rect, rng, type Rng } from './util'
 
 /**
@@ -19,6 +20,8 @@ export type FacadeOptions = {
   lit?: Record<number, string>
   /** клетки, които светят просто така, без обява */
   glow?: number[]
+  /** на кой прозорец стои бабата и накъде гледа. Трябва да е прозорец, не тераса: първата колона винаги е */
+  baba?: { i: number; look: [number, number] }
 }
 
 const wallColors = ['roza', 'nebe', 'limon', 'kaisia', 'lila', 'shamfastak', 'tuhla', 'beton', 'beton'] as const
@@ -185,7 +188,12 @@ function balcony(r: Rng, x: number, y: number, wall: string) {
   return s
 }
 
-export function facade({ cols, floors, seed = 7, lit = {}, glow = [] }: FacadeOptions) {
+/** Отворен прозорец с баба на перваза */
+function openWindow(x: number, y: number, look: [number, number]) {
+  return rect(x - 2, y - 2, 76, 70, SH) + rect(x, y, 72, 66, WHITE, 'rx="1.5"') + rect(x + 5, y + 5, 62, 61, 'var(--art-glass)') + `<g transform="translate(${x + 36} ${y + 66})">${lookout(look)}</g>` + rect(x - 7, y + 66, 86, 6, WHITE) + rect(x - 7, y + 72, 86, 3, SH)
+}
+
+export function facade({ cols, floors, seed = 7, lit = {}, glow = [], baba }: FacadeOptions) {
   const r = rng(seed)
   const W = cols * CELL_W
   const H = floors * CELL_H
@@ -207,7 +215,8 @@ export function facade({ cols, floors, seed = 7, lit = {}, glow = [] }: FacadeOp
         slots.push({ i, col, row, x, y })
         s += `<g class="cell${on ? ' is-on' : ''}" data-i="${i}"${i in lit ? ` data-l="${lit[i]}"` : ''}>`
         s += rect(x, y, CELL_W + 0.6, CELL_H + 0.6, `var(--p-${wall})`)
-        if (isBalcony) s += balcony(r, x, y, wall)
+        if (baba?.i === i && !isBalcony) s += openWindow(x + 30, y + 22, baba.look)
+        else if (isBalcony) s += balcony(r, x, y, wall)
         else {
           s += windowUnit(r, x + 30, y + 22, on)
           const t = r()
@@ -222,17 +231,4 @@ export function facade({ cols, floors, seed = 7, lit = {}, glow = [] }: FacadeOp
     }
   }
   return { svg: s, w: W, h: H, slots }
-}
-
-/** Покрив: борд, комини, антени */
-export function roof(w: number, seed = 3) {
-  const r = rng(seed)
-  let s = ''
-  for (let x = 60; x < w - 60; x += 150 + r() * 160) {
-    const k = r()
-    if (k < 0.45) s += line(`M${x} 0v-62M${x - 20} -52h40M${x - 14} -42h28M${x - 9} -32h18`, INK, 3)
-    else if (k < 0.75) s += rect(x, -34, 54, 34, 'var(--p-beton)') + rect(x - 4, -40, 62, 7, WHITE) + rect(x + 34, -34, 20, 34, SH)
-    else s += dish(x, -14, r() < 0.5)
-  }
-  return s + rect(-6, -10, w + 12, 14, WHITE) + rect(-6, 4, w + 12, 4, SH)
 }

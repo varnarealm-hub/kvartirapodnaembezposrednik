@@ -97,7 +97,7 @@ function View({ l, reload }: { l: Listing; reload: () => void }) {
             <button type="button" className="btn quiet sm" aria-pressed={on} onClick={() => toggleFav(l.id)}><Icon name="heart" fill={on} />{on ? 'Запазена' : 'Запази'}</button>
             <button type="button" className="btn quiet sm" onClick={share}><Icon name="share" />Прати</button>
             {me?.id === l.owner_id && <Link className="btn quiet sm" to={`/afish/${l.code}`}><Icon name="print" />Афиш за блока</Link>}
-            {l.example && <span className="tag lamp">Пример, не е истинска обява</span>}
+            {l.example && <span className="tag">Пример, не е истинска обява</span>}
           </div>
 
           <dl className="facts">

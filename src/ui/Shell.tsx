@@ -11,7 +11,7 @@ import { Face, Sheet } from './bits'
 import { CookieNote } from './CookieNote'
 import { Icon, type IconName } from './icons'
 
-/** Копчето за стълбищното осветление: денем фасадата е шарена, нощем светят прозорците */
+/** Копчето за стълбищното осветление: денем стената е розова, нощем светят прозорците */
 export function LampSwitch() {
   const { night, setNight } = useApp()
   return <button type="button" className={'lampswitch' + (night ? ' on' : '')} aria-pressed={night} aria-label={night ? 'Пусни деня' : 'Пусни нощта'} title="Стълбищно осветление" onClick={() => setNight(!night)}><i /></button>
@@ -21,10 +21,13 @@ function DemoBar() {
   const { me } = useApp()
   const [role, setRole] = useState<Role>(demo!.role())
   useEffect(() => setRole(demo!.role()), [me])
+  const bare = demo!.bare()
   const R: [Role, string][] = [['tenant', 'Наемател'], ['owner', 'Собственик'], ['admin', 'Домоуправител']]
   return (
-    <div className="demobar no-print"><span>Преглед с измислени обяви. Гледаш като</span>
-      <div role="radiogroup" aria-label="Гледаш като">{R.map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={role === k} onClick={() => demo!.setRole(k)}>{t}</button>)}</div></div>
+    <div className="demobar no-print">
+      <div role="radiogroup" aria-label="Какво показва прегледът">{([[true, 'Както е днес'], [false, 'С измислени обяви']] as const).map(([k, t]) => <button key={t} type="button" role="radio" aria-checked={bare === k} onClick={() => demo!.setBare(k)}>{t}</button>)}</div>
+      {!bare && <div role="radiogroup" aria-label="Гледаш като">{R.map(([k, t]) => <button key={k} type="button" role="radio" aria-checked={role === k} onClick={() => demo!.setRole(k)}>{t}</button>)}</div>}
+    </div>
   )
 }
 
@@ -37,12 +40,15 @@ export function Shell({ children }: { children: ReactNode }) {
   const tabs: [string, IconName, string, number?][] = [['/tarsi', 'search', 'Търси'], ['/lyubimi', 'heart', 'Любими'], ['/pusni', 'plus', 'Пусни'], ['/domofon', 'intercom', 'Домофон', unread], ['/az', 'user', me ? me.name : 'Вход']]
   const home = pathname === '/'
   const [menu, setMenu] = useState(false)
+  // докато си пред блока, лентата е част от стената
+  const [past, setPast] = useState(false)
+  useEffect(() => { if (!home) return; const f = () => setPast(scrollY > 420); f(); addEventListener('scroll', f, { passive: true }); return () => removeEventListener('scroll', f) }, [home])
   useEffect(() => setMenu(false), [pathname])
   return (
     <>
       <a className="skip" href="#main">Към съдържанието</a>
       {demo && <DemoBar />}
-      <header className={'top no-print' + (home ? ' on-sky' : '')}>
+      <header className={'top no-print' + (home && !past ? ' on-wall' : '')}>
         <div className="wrap top-in">
           <Link to="/" className="top-logo" aria-label="Вход Б, начало"><Logo height={44} /></Link>
           <nav className="top-nav" aria-label="Главно меню">
@@ -51,7 +57,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </nav>
           <div className="top-end">
             <LampSwitch />
-            <Link to="/pusni" className="btn sm hide-s">Пусни обява</Link>
+            <Link to="/pusni" className="btn sm ink hide-s">Пусни обява</Link>
             <button type="button" className="btn sm line show-s menubtn" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="list" />Меню</button>
             {me ? <Link to="/az" className="top-me" aria-label={`Профил: ${me.name}`}><Face person={me} size={42} /></Link> : <Link to="/az" className="btn sm line hide-s">Вход</Link>}
           </div>
@@ -62,7 +68,7 @@ export function Shell({ children }: { children: ReactNode }) {
       <nav className="tabs no-print" aria-label="Меню">
         {tabs.map(([to, icon, label, n]) => <NavLink key={to} to={to} className={to === '/pusni' ? 'plus' : undefined}><span className="ti"><Icon name={icon} />{!!n && <i className="dot num">{n}</i>}</span><span className="tl">{label}</span></NavLink>)}
       </nav>
-      {menu && <Sheet title="Къде отиваме" onClose={() => setMenu(false)}><div className="menusheet">{FOOT.map(([t, list]) => <nav key={t} aria-label={t}><h3>{t}</h3><ul>{list.map(([to, x]) => <li key={to}><Link to={to} onClick={() => setMenu(false)}>{x}</Link></li>)}</ul></nav>)}</div></Sheet>}
+      {menu && <Sheet title="Къде отиваме" onClose={() => setMenu(false)}><div className="menulamp"><span>Стълбищно осветление</span><LampSwitch /></div><div className="menusheet">{FOOT.map(([t, list]) => <nav key={t} aria-label={t}><h3>{t}</h3><ul>{list.map(([to, x]) => <li key={to}><Link to={to} onClick={() => setMenu(false)}>{x}</Link></li>)}</ul></nav>)}</div></Sheet>}
       <AuthGate />
       <CookieNote />
     </>

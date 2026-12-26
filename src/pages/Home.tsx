@@ -13,7 +13,7 @@ import { eur, pl } from '../lib/format'
 import { PLACE, cityPath, queryPath } from '../lib/slug'
 import { useLoad } from '../state'
 import { buzz } from '../ui/bits'
-import { Facade, Roof, Street, useWatchfulEyes } from '../ui/Facade'
+import { Facade, useWatchfulEyes } from '../ui/Facade'
 import { Icon } from '../ui/icons'
 import { ListingCard } from '../ui/ListingCard'
 import { SearchBox } from '../ui/SearchBox'
@@ -31,7 +31,7 @@ export function SampleFlyer({ l }: { l?: Listing }) {
   return near ? <Suspense fallback={hold}><Flyer l={l} /></Suspense> : hold
 }
 
-const TRY = ['стая до ТУ Варна под 250', 'двустаен в Лозенец с тераса', 'dvustaen plovdiv do 480', 'с куче в Бургас']
+const QUICK = ['varna', 'sofia', 'plovdiv', 'burgas'].map((x) => BIG.find((c) => c.slug === x)!)
 
 export function Home() {
   const { hash } = useLocation()
@@ -40,36 +40,35 @@ export function Home() {
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView() }, [hash])
   return (
     <>
-      <Hero list={list} empty={!!data && !list.length} />
+      <Hero list={list} />
       {list.length > 0 && <Fresh list={list} />}
       <Doors />
-      <Towns />
       <How />
-      <Papers />
       <Babi />
+      <Towns />
       <Owners sample={list.find((l) => l.city === 'Варна') ?? list[0]} />
+      <Papers />
       <Tips />
       <Faq />
     </>
   )
 }
 
-function Hero({ list, empty }: { list: Listing[]; empty: boolean }) {
+/**
+ * Първият екран: блокът е в една тиха боя и на него свети само каквото се натиска.
+ * Копчето „Търси“ и прозорците с истински свободни квартири, нищо друго.
+ */
+function Hero({ list }: { list: Listing[] }) {
   return (
-    <section className="hero">
-      <div className="hero-sky" aria-hidden="true"><i className="cloud a" /><i className="cloud b" /><i className="moon" /></div>
-      <Roof />
-      <div className="hero-block">
-        <div className="hero-wall">
-          <h1>Квартири без посредник</h1>
-          <p className="lead">Направо от хазяина и без комисион. Звъниш, казваш кой си и ти отварят.</p>
-          <SearchBox big />
-          <ul className="row tryme" aria-label="Примерни търсения">{TRY.map((t) => <li key={t}><Link className="chip" to={`/tarsi?kazano=${encodeURIComponent(t)}`}>{t}</Link></li>)}</ul>
-          <p className="hero-hint"><i className="lampdot" /><span>{!list.length ? <>Светнал прозорец значи свободна квартира. <Link to="/pusni">Светни своя</Link></> : <>{list.length === 1 ? 'Свети' : 'Светят'} {pl(list.length, 'прозорец', 'прозореца')}. Всеки е свободна квартира, натисни го.</>}</span></p>
-        </div>
-        <Facade listings={list} invite={empty} />
+    <section className="hero tih">
+      <div className="hero-say">
+        <h1>Квартири без посредник</h1>
+        <p className="lead">Направо от хазяина. Комисионът остава в джоба ти.</p>
+        <SearchBox big />
+        <ul className="hero-towns" aria-label="Градове">{QUICK.map((c) => <li key={c.slug}><Link to={cityPath(c.slug)}>{c.name}</Link></li>)}<li><Link to={PLACE}>Още</Link></li></ul>
       </div>
-      <Street />
+      <Facade listings={list} baba />
+      <p className="hero-hint">{list.length ? <>Жълт прозорец значи свободна квартира. Натисни го.</> : <>Даваш квартира? <Link to="/pusni">Светни първия прозорец</Link></>}</p>
     </section>
   )
 }
@@ -114,6 +113,10 @@ const STEPS = [
 export function How() {
   const [at, setAt] = useState(-1)
   const timers = useRef<number[]>([])
+  // звънецът премигва три пъти, когато стигнеш до него, и после чака
+  const device = useRef<HTMLDivElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => { const o = new IntersectionObserver((x) => { if (x.some((e) => e.isIntersecting)) { setSeen(true); o.disconnect() } }, { threshold: 0.6 }); if (device.current) o.observe(device.current); return () => o.disconnect() }, [])
   const run = () => {
     timers.current.forEach(clearTimeout); buzz('ring'); setAt(0)
     timers.current = [setTimeout(() => setAt(1), 1500), setTimeout(() => { setAt(2); buzz('open') }, 4200), setTimeout(() => setAt(3), 6400)] as unknown as number[]
@@ -122,7 +125,7 @@ export function How() {
   return (
     <section className="how band" id="kak">
       <div className="wrap how-in">
-        <div className={'device s' + at}>
+        <div ref={device} className={'device s' + at + (seen ? ' seen' : '')}>
           <div className="grille" aria-hidden="true" />
           <ul className="plates">
             {['Стоян', 'Мария', 'Галя и Петър', 'сем. Колеви', 'Ели', 'свободен'].map((n, i) => <li key={n}><button type="button" className={i === 1 && at >= 0 && at < 2 ? 'on' : i === 1 ? 'me' : ''} tabIndex={i === 1 ? 0 : -1} onClick={run} aria-label={i === 1 ? 'Звънни на Мария, за да видиш как работи' : n}><span className="hand">{n}</span><i /></button></li>)}
@@ -167,6 +170,7 @@ function Fresh({ list }: { list: Listing[] }) {
 export function Babi() {
   const ref = useRef<SVGSVGElement>(null)
   useWatchfulEyes(ref, 1)
+  const [all, setAll] = useState(false)
   const C: [string, string][] = [
     ['Чужда снимка не минава', 'Всяка снимка има отпечатък. Ако същата я има в обявата на друг човек, спираме и питаме.'],
     ['Познават брокера по думите', 'Комисион, платен оглед, „агенция предлага“: такава обява отива на преглед, преди да я видиш.'],
@@ -180,7 +184,8 @@ export function Babi() {
       <div className="wrap babi-in">
         <div className="babi-head"><h2>Бабите пред входа пазят от брокери</h2><p className="lead">Те знаят кой живее тук и кой само се прави. Затова ги направихме система.</p></div>
         <svg ref={ref} className="babi-art" viewBox="-160 -168 320 176" aria-hidden="true" dangerouslySetInnerHTML={{ __html: grannies() }} />
-        <dl className="babi-list">{C.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+        <div><dl className={'babi-list' + (all ? ' all' : '')}>{C.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}</dl>
+          {!all && <button type="button" className="link babi-more" onClick={() => setAll(true)}>Още три правила</button>}</div>
       </div>
     </section>
   )
@@ -215,7 +220,7 @@ function Towns() {
   return (
     <section className="band towns"><div className="wrap stack" style={{ '--g': '26px' } as React.CSSProperties}>
       <div className="row between"><h2>В кой град търсиш</h2><Link className="link" to={PLACE}>Всички {CITIES.length} града</Link></div>
-      <ul className="boxes">{list.map((c, i) => <li key={c.slug}><Link to={cityPath(c.slug)} className="box" style={{ '--wall': `var(--p-${['nebe', 'lila', 'kaisia', 'limon', 'shamfastak', 'roza', 'tuhla', 'nebe'][i]})` } as React.CSSProperties}><i className="slot" /><b className="x">{c.name}</b><span>двустаен около {eur(twoRoom(c.name) ?? 0)}</span></Link></li>)}</ul>
+      <ul className="boxes">{list.map((c) => <li key={c.slug}><Link to={cityPath(c.slug)} className="box"><i className="slot" /><b className="x">{c.name}</b><span>двустаен около {eur(twoRoom(c.name) ?? 0)}</span></Link></li>)}</ul>
       <p className="soft small">{CITY_M2_NOTE}. <Link className="link" to="/naemi">Виж всички градове и видове</Link></p>
     </div></section>
   )
@@ -226,7 +231,7 @@ const PAPERS = [['/dogovor', 'dogovor', 'Договор за наем'], ['/doku
 function Papers() {
   return (
     <section className="band tight papersband"><div className="wrap papers-in">
-      <div className="stack" style={{ '--g': '16px' } as React.CSSProperties}><h2>Хартията е на нас</h2><p className="lead">Попълваш, печаташ, подписвате. Безплатно е и без регистрация, дори да си намерил квартирата другаде.</p><div className="row"><Link to="/dokumenti" className="btn">Всички документи</Link></div></div>
+      <div className="stack" style={{ '--g': '16px' } as React.CSSProperties}><h2>Хартията е на нас</h2><p className="lead">Попълваш, печаташ, подписвате. Безплатно е и без регистрация, дори да си намерил квартирата другаде.</p><div className="row"><Link to="/dokumenti" className="link">Всички документи</Link></div></div>
       <ul className="paperlist">{PAPERS.map(([to, art, t]) => <li key={to}><Link to={to}><Art name={art} /><b>{t}</b></Link></li>)}</ul>
     </div></section>
   )
@@ -237,7 +242,7 @@ function Tips() {
   return (
     <section className="band"><div className="wrap stack" style={{ '--g': '26px' } as React.CSSProperties}>
       <div className="row between"><h2>От наръчника</h2><Link className="link" to="/saveti">Всички статии</Link></div>
-      <div className="tipgrid four">{PICKS.map((s) => tipBySlug(s)).filter((t) => !!t).map((t) => <TipCard key={t.slug} t={t} />)}</div>
+      <div className="tipgrid four calm">{PICKS.map((s) => tipBySlug(s)).filter((t) => !!t).map((t) => <TipCard key={t.slug} t={t} />)}</div>
     </div></section>
   )
 }

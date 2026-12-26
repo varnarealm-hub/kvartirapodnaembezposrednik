@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { CELL_H, CELL_W, facade, roof } from '../art/facade'
-import { STREET_H, street } from '../art/street'
+import { CELL_H, CELL_W, facade } from '../art/facade'
 import { hash, rng } from '../art/util'
 import type { Listing } from '../api/types'
 import { KINDS } from '../data/dict'
@@ -25,7 +24,7 @@ export function useWidth<T extends HTMLElement>() {
 }
 
 /** Фасадата: всеки светнал прозорец е истинска обява от списъка. */
-export function Facade({ listings, seed = 11, minFloors = 2, invite = false }: { listings: Listing[]; seed?: number; minFloors?: number; invite?: boolean }) {
+export function Facade({ listings, seed = 11, minFloors = 2, baba }: { listings: Listing[]; seed?: number; minFloors?: number; baba?: boolean }) {
   const [ref, { w, h }] = useWidth<HTMLDivElement>()
   const nav = useNavigate()
   const [tip, setTip] = useState<{ l: Listing; x: number; y: number; below: boolean } | null>(null)
@@ -43,10 +42,11 @@ export function Facade({ listings, seed = 11, minFloors = 2, invite = false }: {
     const lit: Record<number, string> = {}
     listings.slice(0, Math.floor(total * 0.42)).forEach((l, i) => { lit[order[i]!] = l.id })
     void r
-    // няма обяви: един прозорец свети и кани първия
-    if (invite) lit[order.find((i) => i >= cols && i < total - cols) ?? order[0]!] = '+'
-    return { ...facade({ cols, floors, seed, lit }), cell }
-  }, [w, h, listings, seed, minFloors, invite])
+    // бабата стои в най-лявата колона: на телефон под търсачката и гледа нагоре, на компютър до нея и гледа наляво
+    const phone = w < 520, row = phone ? 0 : Math.min(floors - 2, 2)
+    if (baba) delete lit[row * cols]
+    return { ...facade({ cols, floors, seed, lit, baba: baba ? { i: row * cols, look: phone ? [1.2, -1.5] : [-1.7, -0.3] } : undefined }), cell }
+  }, [w, h, listings, seed, minFloors, baba])
 
   const over = (t: EventTarget) => (t as Element).closest?.('[data-l]')
   const show = (g: Element | null | undefined) => {
@@ -62,7 +62,7 @@ export function Facade({ listings, seed = 11, minFloors = 2, invite = false }: {
       {art && (
         <svg viewBox={`0 0 ${art.w} ${art.h}`} preserveAspectRatio="xMidYMin slice" aria-hidden="true"
           onPointerMove={(e) => { if (e.pointerType === 'mouse') show(over(e.target)) }}
-          onClick={(e) => { const g = over(e.target); if (g?.getAttribute('data-l') === '+') return void nav('/pusni'); const l = g && byId.get(g.getAttribute('data-l')!); if (!l) return setTip(null); if (matchMedia('(hover: hover)').matches || tip?.l.id === l.id) nav(listingUrl(l)); else show(g) }}
+          onClick={(e) => { const g = over(e.target); const l = g && byId.get(g.getAttribute('data-l')!); if (l) nav(listingUrl(l)); else setTip(null) }}
           dangerouslySetInnerHTML={{ __html: art.svg }} />
       )}
       {tip && (
@@ -73,12 +73,6 @@ export function Facade({ listings, seed = 11, minFloors = 2, invite = false }: {
       )}
     </div>
   )
-}
-
-export function Roof({ seed = 5 }: { seed?: number }) {
-  const [ref, { w }] = useWidth<HTMLDivElement>()
-  const html = useMemo(() => (w ? { __html: roof(w, seed) } : undefined), [w, seed])
-  return <div className="roof" ref={ref} aria-hidden="true">{html && <svg viewBox={`0 -76 ${w} 84`} width={w} height={84} dangerouslySetInnerHTML={html} />}</div>
 }
 
 /** Бабите следят с поглед всеки, който минава. Така е от край време. */
@@ -99,11 +93,4 @@ export function useWatchfulEyes(ref: React.RefObject<HTMLElement | SVGSVGElement
     addEventListener('pointermove', move, { passive: true })
     return () => { removeEventListener('pointermove', move); cancelAnimationFrame(raf) }
   }, [ref, on])
-}
-
-export function Street({ portalX }: { portalX?: number }) {
-  const [ref, { w }] = useWidth<HTMLDivElement>()
-  const html = useMemo(() => (w ? { __html: street(w, portalX) } : undefined), [w, portalX])
-  useWatchfulEyes(ref, w)
-  return <div className="street" ref={ref} aria-hidden="true">{html && <svg viewBox={`0 0 ${w} ${STREET_H}`} width={w} height={STREET_H} dangerouslySetInnerHTML={html} />}</div>
 }

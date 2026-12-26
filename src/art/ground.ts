@@ -91,6 +91,26 @@ function granny(g: Granny) {
   return s + '</g>'
 }
 
+/**
+ * Баба на прозореца, подпряна на перваза. (0,0) е средата на перваза, look е накъде гледа.
+ * Хората поглеждат натам, накъдето гледа едно лице, затова тя гледа към търсачката, а не към човека.
+ */
+export function lookout(look: [number, number]) {
+  const t = 'var(--art-white)'
+  const eye = (x: number) => circ(x, -37, 3.7, '#fff') + circ(x + look[0], -37 + look[1], 2, 'var(--baba-ink)')
+  return (
+    '<g class="baba">' +
+    path('M-27 0c0-12 5-19 13-21h28c8 2 13 9 13 21z', t) +
+    circ(0, -36, 15, SKIN) +
+    path('M0 -57c13 0 20 9 19 22-1 10-7 17-13 20l4 13-10-8-10 8 4-13c-6-3-12-10-13-20-1-13 6-22 19-22zm0 10c-9 0-13 6-13 13s5 13 13 13 13-6 13-13-4-13-13-13z', 'var(--baba-scarf)', 'fill-rule="evenodd"') +
+    [[-12, -49], [0, -53], [12, -49], [-16, -36], [16, -36]].map(([x, y]) => circ(x!, y!, 1.6, t)).join('') +
+    eye(-5.2) + eye(5.2) +
+    circ(-8.5, -30, 2.4, 'var(--art-cheek)') + circ(8.5, -30, 2.4, 'var(--art-cheek)') + line('M-3.4 -28q3.4 2.6 6.8 0', 'var(--baba-ink)', 1.7, 'stroke-linecap="round"') +
+    line('M-22 -5h30', t, 10, 'stroke-linecap="round"') + circ(11, -5, 5, SKIN) +
+    '</g>'
+  )
+}
+
 /** Трите баби на пейката. (0,0) е земята в средата на пейката. */
 export function grannies() {
   let s = ''
