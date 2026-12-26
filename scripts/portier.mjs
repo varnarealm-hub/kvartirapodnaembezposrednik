@@ -12,6 +12,8 @@ const say = (...x) => console.log(...x)
 /* ───── базата ───── */
 const ask = (path, init = {}) => fetch(`${BAZA}/rest/v1/${path}`, { signal: AbortSignal.timeout(15000), ...init, headers: { apikey: KEY, 'content-type': 'application/json', ...init.headers } })
 const db = await ask('site?select=id').then((r) => (r.ok ? '' : `базата отговаря ${r.status}`), (e) => `базата не отговаря: ${e.message}`)
+// картата на живите обяви, която чете Google
+const karta = await fetch(`${BAZA}/functions/v1/karta/obyavi.txt`, { signal: AbortSignal.timeout(15000) }).then(async (r) => (!r.ok ? `картата на обявите отговаря ${r.status}` : (await r.text()).startsWith('https://') ? '' : 'картата на обявите е празна'), (e) => `картата на обявите не отговаря: ${e.message}`)
 
 /* ───── коя версия е навън ───── */
 const version = (s) => /vhod-b-[0-9a-f]+/.exec(s)?.[0]
@@ -53,7 +55,7 @@ await browser.close()
 
 /* ───── какво намери ───── */
 wrong.sort()
-if (db) wrong.unshift(db)
+wrong.unshift(...[db, karta].filter(Boolean))
 if (pages.length < 100) wrong.unshift(`картата на сайта има само ${pages.length - 3} страници`)
 const lines = [wrong.length ? `Портиерът отвори ${pages.length} страници на ${SITE}. Не са наред ${wrong.length}:` : `Портиерът отвори ${pages.length} страници на ${SITE}. Всичко е наред.`, ...wrong.slice(0, 12), ...(wrong.length > 12 ? [`и още ${wrong.length - 12}`] : []), ...(old ? ['Навън стои по-стара версия от тази в GitHub. В Readdy: Pull from GitHub, после публикувай.'] : [])]
 say(lines.join('\n'))

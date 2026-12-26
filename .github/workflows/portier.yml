@@ -1,7 +1,8 @@
 name: Портиер
 
 # На всеки три часа отваря истинския сайт с браузър и гледа дали страниците се виждат цели.
-# Ако нещо се е счупило, пише на домоуправителя: веднъж, когато се случи, и всяка сутрин, докато не се оправи.
+# GitHub обаче прескача часове по разписание, затова му звъни и „Сайт“ (site.yml), който е на всеки час.
+# Ако нещо се е счупило, пише на домоуправителя: веднъж, когато се случи, и веднъж на ден, докато не се оправи.
 on:
   schedule:
     - cron: '41 1,4,7,10,13,16,19,22 * * *'
@@ -28,12 +29,15 @@ jobs:
         with: { node-version: 22 }
       - name: Кога да пише
         id: pishi
-        if: github.event_name == 'schedule'
+        if: github.event_name != 'push'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          predi=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow portier.yml --event schedule --status completed --limit 1 --json conclusion --jq '.[0].conclusion // "success"')
-          if [ "$predi" = success ] || [ "$(date -u +%H)" = 04 ]; then echo "da=1" >> "$GITHUB_OUTPUT"; fi
+          # da: предишната обиколка е била наред, или счупеното навършва още едно денонощие
+          DA: >-
+            [.[] | select(.event != "push" and (.conclusion == "success" or .conclusion == "failure"))] | (map(.conclusion == "success") | index(true) // length) as $n
+            | if $n == 0 then "1" else (.[$n - 1].createdAt | fromdate) as $s | (.[0].createdAt | fromdate) as $p
+            | if ((now - $s) / 86400 | floor) > (($p - $s) / 86400 | floor) then "1" else "" end end
+        run: echo "da=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow portier.yml --status completed --limit 100 --json conclusion,event,createdAt --jq "$DA")" >> "$GITHUB_OUTPUT"
       - run: npm i --prefix "$RUNNER_TEMP/n" --no-audit --no-fund playwright-core@1
       - run: node scripts/portier.mjs
         env:
