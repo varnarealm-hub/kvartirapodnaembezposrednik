@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CITIES, REST } from '../data/cities'
 import { NOTES } from '../data/gradove'
-import { RENTS, twoRoom } from '../data/naemi'
+import { DISTRICT_RENTS, RENTS, roomRent, twoRoom } from '../data/naemi'
 import { TIPS, tipBySlug } from '../data/saveti'
 import { PREDMETI } from '../art/predmeti'
 import { euro2, rentTax } from './danak'
@@ -57,6 +57,20 @@ describe('градовете', () => {
     expect(parse('двустаен гоце делчев').query).toMatchObject({ city: 'София', districts: ['Гоце Делчев'] })
     expect(parse('двустаен град Гоце Делчев').query.city).toBe('Гоце Делчев')
     expect(parse('kvartira v kazanlak do 300').query).toMatchObject({ city: 'Казанлък', max: 300 })
+  })
+})
+
+describe('числата в статиите', () => {
+  const rows = (slug: string, h: string) => { const list = blocks(split(readFileSync(`${DIR}${slug}.md`, 'utf8')).body); const i = list.findIndex((b) => b.t === 'h2' && b.x === h); const t = list.slice(i).find((b) => b.t === 'table'); return t?.t === 'table' ? t.rows : [] }
+  it('наемите по квартали са същите и на страницата на града', () => {
+    for (const [city, slug] of [['София', 'kvartali-na-sofia'], ['Варна', 'kvartali-na-varna'], ['Пловдив', 'kvartali-na-plovdiv']] as const) {
+      expect(rows(slug, 'Колко е двустайният')).toEqual(DISTRICT_RENTS[city]!.map(([d, two, ads, as]) => [as ?? d, `${two} €`, String(ads)]))
+      for (const [d] of DISTRICT_RENTS[city]!) expect(CITIES.find((c) => c.name === city)!.districts.some((x) => x.name === d), d).toBe(true)
+    }
+  })
+  it('стаята е тристаен, разделен на трима', () => {
+    const t = rows('staya-i-sakvartiranti', 'Колко струва стая'); expect(t.length).toBe(9)
+    for (const [city, three, one] of t) { expect(`${RENTS[city!]!.three} €`).toBe(three); expect(`${roomRent(city!)} €`).toBe(one) }
   })
 })
 

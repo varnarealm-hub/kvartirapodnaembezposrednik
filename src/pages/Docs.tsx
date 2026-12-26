@@ -1,19 +1,18 @@
 import { useState, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router'
-import { DOCS, docBySlug, docText, numOnly, type DocSpec, type FieldSpec, type V } from '../lib/docs'
+import { DOCS, blankOf, docBySlug, docText, docWord, numOnly, type DocSpec, type FieldSpec, type V } from '../lib/docs'
 import { tipBySlug } from '../data/saveti'
 import { docHead, docsHead } from '../seo'
-import { useApp } from '../state'
 import { Field, Pick, PickMany } from '../ui/bits'
 import { useHead } from '../ui/head'
-import { Icon } from '../ui/icons'
-import { Answers, Art, Crumbs, PageHead, TipCard } from '../ui/page'
+import { Answers, Art, BlankLinks, Crumbs, PageHead, PaperButtons, TipCard } from '../ui/page'
 import { Missing } from './Misc'
 
 const CARDS = [
   { to: '/dogovor', art: 'dogovor', title: 'Договор за наем', text: 'С протокола за ключовете и показанията.', patch: 'lila' },
-  ...DOCS.map((d, i) => ({ to: `/dokumenti/${d.slug}`, art: d.art, title: d.title, text: d.lead, patch: ['nebe', 'kaisia', 'roza', 'limon', 'shamfastak'][i]! })),
+  ...DOCS.map((d, i) => ({ to: `/dokumenti/${d.slug}`, art: d.art, title: d.title, text: d.lead, patch: ['nebe', 'kaisia', 'roza', 'limon', 'shamfastak', 'lila'][i]! })),
 ]
+const BLANKS = [{ file: 'dogovor-za-naem', name: 'Договор за наем на жилище, с протокол' }, ...DOCS.flatMap((d) => d.blanks)]
 const SUMS = [
   { to: '/kalkulatori/danak-naem', art: 'kalkulator', title: 'Данък върху наема', text: 'Колко се внася и до коя дата, по тримесечия.', patch: 'shamfastak' },
   { to: '/kalkulatori/naem', art: 'moneti', title: 'Колко струва наемът', text: 'Обичайната цена за твоя град и площ.', patch: 'limon' },
@@ -25,9 +24,11 @@ export function DocsIndex() {
   useHead(docsHead())
   return (
     <>
-      <PageHead patch="lila" art="dogovor" title="Документи и калкулатори" lead="Попълваш, отпечатваш, подписвате. Без регистрация и без пари. Каквото напишеш, остава в твоя браузър." />
+      <PageHead patch="lila" art="dogovor" title="Документи и бланки за наем" lead="Попълваш, сваляш в Word или PDF и подписвате. Без регистрация и без пари. Каквото напишеш, остава в твоя браузър." />
       <section className="wrap band tight stack" style={{ '--g': '26px' } as CSSProperties}>
-        <div className="docgrid">{CARDS.map((c) => <Card key={c.to} c={c} />)}</div>
+        <div className="docgrid">{CARDS.map((c) => <Card key={c.to} c={c} />)}<a href="#blanki" className="doccard toblanks"><span className="doccard-pic"><Art name="tablo" /></span><b>Празни бланки в Word и PDF</b><span>Сваляш, печаташ и пишеш на ръка. {BLANKS.length} бланки, една под друга.</span></a></div>
+        <div className="blanki" id="blanki"><div className="stack" style={{ '--g': '10px' } as CSSProperties}><h2>Празни бланки в Word и PDF</h2><p className="soft">За писане на ръка или за дооправяне на компютъра. Сваляш файла и е твой.</p></div>
+          <ul>{BLANKS.map((b) => <li key={b.file}><span>{b.name}</span><BlankLinks file={b.file} name={b.name} /></li>)}</ul></div>
         <h2>Калкулатори</h2><div className="docgrid">{SUMS.map((c) => <Card key={c.to} c={c} />)}</div>
       </section>
     </>
@@ -67,11 +68,8 @@ export function PaperView({ d, v }: { d: DocSpec; v: V }) {
 
 function Doc({ d }: { d: DocSpec }) {
   useHead(docHead(d))
-  const { toast } = useApp()
   const [v, setV] = useState<V>(d.start)
   const set = (k: string, x: string) => setV((y) => ({ ...y, [k]: x }))
-  const framed = typeof window !== 'undefined' && window.self !== window.top
-  const print = () => (framed ? toast('В прегледа печатът е изключен. Копирай текста или отвори истинския сайт.') : window.print())
   const show = d.fields.filter((s) => !s.when || s.when(v))
   // съседните къси полета застават две по две
   const rows: FieldSpec[][] = []
@@ -83,7 +81,7 @@ function Doc({ d }: { d: DocSpec }) {
         <div className="stack no-print" style={{ '--g': '20px' } as CSSProperties}>
           <Crumbs list={[['Документи', '/dokumenti']]} />
           <h1 className="h2">{d.title}</h1><p className="lead">{d.lead}</p>
-          <div className="row"><button type="button" className="btn" onClick={print}><Icon name="print" />Отпечатай или запази PDF</button><button type="button" className="btn quiet" onClick={() => navigator.clipboard.writeText(docText(d, v)).then(() => toast('Текстът е копиран.'), () => toast('Браузърът не позволи копиране.', { bad: true }))}><Icon name="copy" />Копирай</button></div>
+          <PaperButtons word={() => docWord(d, v)} text={() => docText(d, v)} file={blankOf(d, v).file} blank={blankOf(d, v)} />
           {rows.map((r) => (r.length > 1 ? <div className="cols2" key={r[0]!.k}>{r.map((s) => <Input key={s.k} s={s} v={v} set={set} />)}</div> : <Input key={r[0]!.k} s={r[0]!} v={v} set={set} />))}
           <p className="hint">Нищо от това не се изпраща при нас. ЕГН и номер на лична карта пишете на ръка върху листа.</p>
           <p className="note">{d.note}</p>

@@ -45,3 +45,16 @@ jobs:
           PISMO: ${{ steps.pishi.outputs.da }}
           # след промяна само показва какво вижда, без да вдига шум
           TIHO: ${{ github.event_name == 'push' && '1' || '' }}
+      # какво е ново на сайта: праща се само разликата от предния път
+      - uses: actions/cache@v5
+        if: github.event_name != 'push'
+        with:
+          path: ${{ runner.temp }}/kazano.json
+          key: kazano-${{ github.run_id }}
+          restore-keys: kazano-
+      - name: Кажи на Bing какво е ново
+        if: github.event_name != 'push'
+        continue-on-error: true
+        run: node scripts/kazhi.mjs
+        env:
+          PAMET: ${{ runner.temp }}/kazano.json

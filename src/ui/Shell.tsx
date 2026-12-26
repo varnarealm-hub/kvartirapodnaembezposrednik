@@ -80,7 +80,7 @@ export function Shell({ children }: { children: ReactNode }) {
 const FOOT: [string, [string, string][]][] = [
   ['Ако търсиш', [['/tarsi', 'Търси квартира'], [PLACE, 'Всички градове'], ['/naemi', 'Наеми по градове'], ['/saveti/ogled-na-kvartira', 'Списък за оглед'], ['/saveti/kvartira-za-studenti', 'За студенти'], ['/saveti/izmami-s-kvartiri', 'Измами с квартири']]],
   ['Ако даваш', [['/pusni', 'Пусни обява'], ['/za-hazyai', 'За хазяи'], ['/kalkulatori/naem', 'Колко да поискам'], ['/kalkulatori/danak-naem', 'Калкулатор за данък'], ['/saveti/naematel-ne-plashta', 'Наемателят не плаща']]],
-  ['Документи', [['/dogovor', 'Договор за наем'], ['/dokumenti/priemo-predavatelen-protokol', 'Протокол'], ['/dokumenti/predizvestie', 'Предизвестие'], ['/dokumenti/aneks', 'Анекс'], ['/dokumenti/razpiska', 'Разписка'], ['/dokumenti/saglasie-adresna-registratsia', 'Съгласие за адрес']]],
+  ['Документи', [['/dogovor', 'Договор за наем'], ['/dokumenti/priemo-predavatelen-protokol', 'Протокол'], ['/dokumenti/predizvestie', 'Предизвестие'], ['/dokumenti/aneks', 'Анекс'], ['/dokumenti/razpiska', 'Разписка'], ['/dokumenti/saglasie-adresna-registratsia', 'Съгласие за адрес'], ['/dokumenti/dogovor-naem-garazh', 'Договор за гараж']]],
   ['Вход Б', [['/kak-raboti', 'Как работи'], ['/saveti', 'Наръчник'], ['/faq', 'Въпроси'], ['/za-nas', 'За нас'], ['/kontakti', 'Контакти']]],
 ]
 const RULES: [string, string][] = [['/pravna-informaciya', 'Правна информация'], ['/obshi-usloviya', 'Общи условия'], ['/politika-za-poveritelnost', 'Поверителност'], ['/biskvitki', 'Бисквитки'], ['/pravila-za-sadarzhanie', 'Правила за обявите'], ['/dostapnost', 'Достъпност']]

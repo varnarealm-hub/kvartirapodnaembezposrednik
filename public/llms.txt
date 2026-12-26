@@ -1,10 +1,55 @@
 # Вход Б
 
-> Български сайт за квартири под наем без посредник: https://kvartiribezposrednik.com. Обявите са само от собственици, без комисион за двете страни. Наемателят се представя с визитка, собственикът решава на кого да отвори, телефоните се виждат чак тогава. Наръчникът, документите и калкулаторите са безплатни и не искат регистрация.
+> Български сайт за квартири под наем без посредник: https://kvartiribezposrednik.com. Обявите са само от собственици, комисион няма нито за наемателя, нито за собственика. Документите, калкулаторите и наръчникът са безплатни и не искат регистрация.
 
-## Квартири
+## Накратко
 
-- [Всички 82 града](https://kvartiribezposrednik.com/kvartiri-bez-posrednik): по страница за всеки град с обявите, обичайния наем, кварталите и къде се прави адресна регистрация
+- Какво е: обяви за дългосрочен наем в 82 града в България, направо от собственика. Не е агенция и не взима процент.
+- За наемателя: търси с думи („двустаен в Чайка до 550, с куче“), попълва визитка веднъж и звъни на домофона на обявата. Безплатно е.
+- За собственика: обявата е безплатна и светва веднага. Телефонът му не се вижда, идват визитки и той решава на кого да отвори. Чак тогава двамата виждат телефоните си и точния адрес.
+- Срещу брокери: обява с комисион, платен оглед или пари преди оглед не светва. След огледа наемателите казват кой ги е посрещнал.
+- Първият ден без посредник струва два наема: първият месец и депозитът. През агенция към тях обикновено се добавя комисион от един наем.
+- Сайтът е нов. В кои градове има обяви сега, казва списъкът на живите обяви: https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/karta/obyavi.txt
+- Език: български. Цените са в евро.
+- Целият текст на наръчника и въпросите в един файл: https://kvartiribezposrednik.com/llms-full.txt
+
+## Обичайни наеми по градове
+
+| Град | На м² | Едностаен | Двустаен | Тристаен |
+| --- | --- | --- | --- | --- |
+| София | 9,5 € | 450 € | 600 € | 820 € |
+| Варна | 8,9 € | 380 € | 550 € | 700 € |
+| Бургас | 8 € | 350 € | 500 € | 700 € |
+| Банско | 7,9 € |  | около 470 € |  |
+| Пловдив | 7,4 € | 300 € | 500 € | 650 € |
+| Созопол | 6,8 € |  | около 410 € |  |
+| Балчик | 6,6 € |  | около 400 € |  |
+| Русе | 6,5 € | 275 € | 380 € | 500 € |
+| Поморие | 6,5 € |  | около 390 € |  |
+| Сандански | 6,4 € |  | около 380 € |  |
+| Несебър | 6,3 € |  | около 380 € |  |
+| Свети Влас | 6,3 € |  | около 380 € |  |
+| Перник | 6,1 € |  | около 370 € |  |
+| Плевен | 6 € | 300 € | 380 € | 525 € |
+| Велико Търново | 6 € |  | около 360 € |  |
+| Благоевград | 5,9 € |  | около 350 € |  |
+| Стара Загора | 5,8 € | 290 € | 370 € | 500 € |
+| Шумен | 5,7 € | 275 € | 350 € | 450 € |
+| Пазарджик | 5,6 € |  | около 340 € |  |
+| Сливен | 5,3 € | 250 € | 345 € | 480 € |
+| Ямбол | 5,3 € |  | около 320 € |  |
+| Видин | 5,2 € |  | около 310 € |  |
+| Добрич | 5 € | 250 € | 325 € |  |
+| Търговище | 5 € |  | около 300 € |  |
+| Хасково | 4,5 € |  | около 270 € |  |
+| Кърджали | 4,3 € |  | около 260 € |  |
+
+Медиана на поисканите наеми за апартаменти в alo.bg към 25.12.2026 г. „Около“ значи 60 м² по цената на квадрат. Цялата таблица: https://kvartiribezposrednik.com/naemi
+
+## Градове
+
+По страница за всеки град: обявите, обичайният наем, кварталите, къде се прави адресна регистрация и кои градове са наблизо. Всички: https://kvartiribezposrednik.com/kvartiri-bez-posrednik
+
 - [Квартири във Варна](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/varna)
 - [Квартири в София](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/sofia)
 - [Квартири в Пловдив](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/plovdiv)
@@ -17,20 +62,115 @@
 - [Квартири в Шумен](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/shumen)
 - [Квартири в Добрич](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/dobrich)
 - [Квартири в Сливен](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/sliven)
-- [Обичайни наеми по градове](https://kvartiribezposrednik.com/naemi)
+- [Квартири в Хасково](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/haskovo)
+- [Квартири в Ямбол](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/yambol)
+- [Квартири в Пазарджик](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/pazardzhik)
+- [Квартири в Перник](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/pernik)
+- [Квартири във Враца](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/vratsa)
+- [Квартири в Габрово](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/gabrovo)
+- [Квартири във Видин](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/vidin)
+- [Квартири в Кърджали](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/kardzhali)
+- [Квартири в Кюстендил](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/kyustendil)
+- [Квартири в Ловеч](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/lovech)
+- [Квартири в Монтана](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/montana)
+- [Квартири в Разград](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/razgrad)
+- [Квартири в Силистра](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/silistra)
+- [Квартири в Смолян](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/smolyan)
+- [Квартири в Търговище](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/targovishte)
+- [Квартири в Казанлък](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/kazanlak)
+- [Квартири в Асеновград](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/asenovgrad)
+- [Квартири в Горна Оряховица](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/gorna-oryahovitsa)
+- [Квартири в Димитровград](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/dimitrovgrad)
+- [Квартири в Свищов](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/svishtov)
+- [Квартири в Ботевград](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/botevgrad)
+- [Квартири във Велинград](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/velingrad)
+- [Квартири в Карлово](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/karlovo)
+- [Квартири в Сандански](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/sandanski)
+- [Квартири в Петрич](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/petrich)
+- [Квартири в Гоце Делчев](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/gotse-delchev)
+- [Квартири в Банско](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/bansko)
+- [Квартири в Разлог](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/razlog)
+- [Квартири в Дупница](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/dupnitsa)
+- [Квартири в Самоков](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/samokov)
+- [Квартири в Елин Пелин](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/elin-pelin)
+- [Квартири в Костинброд](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/kostinbrod)
+- [Квартири в Божурище](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/bozhurishte)
+- [Квартири в Банкя](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/bankya)
+- [Квартири в Нови Искър](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/novi-iskar)
+- [Квартири в Драгоман](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/dragoman)
+- [Квартири в Годеч](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/godech)
+- [Квартири в Своге](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/svoge)
+- [Квартири в Правец](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/pravets)
+- [Квартири в Копривщица](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/koprivshtitsa)
+- [Квартири в Радомир](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/radomir)
+- [Квартири в Севлиево](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/sevlievo)
+- [Квартири в Трявна](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/tryavna)
+- [Квартири в Дряново](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/dryanovo)
+- [Квартири в Троян](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/troyan)
+- [Квартири в Априлци](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/apriltsi)
+- [Квартири в Елена](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/elena)
+- [Квартири в Берковица](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/berkovitsa)
+- [Квартири във Вършец](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/varshets)
+- [Квартири в Лом](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/lom)
+- [Квартири в Козлодуй](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/kozloduy)
+- [Квартири в Нова Загора](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/nova-zagora)
+- [Квартири в Раднево](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/radnevo)
+- [Квартири в Несебър](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/nesebar)
+- [Квартири в Свети Влас](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/sveti-vlas)
+- [Квартири в Поморие](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/pomorie)
+- [Квартири в Созопол](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/sozopol)
+- [Квартири в Приморско](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/primorsko)
+- [Квартири в Царево](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/tsarevo)
+- [Квартири в Айтос](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/aytos)
+- [Квартири в Карнобат](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/karnobat)
+- [Квартири в Балчик](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/balchik)
+- [Квартири в Каварна](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/kavarna)
+- [Квартири в Девня](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/devnya)
+- [Квартири в Белослав](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/beloslav)
+- [Квартири в Провадия](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/provadia)
+- [Квартири в Свиленград](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/svilengrad)
+- [Квартири в Харманли](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/harmanli)
+- [Квартири в Раковски](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/rakovski)
+- [Квартири в Долна Митрополия](https://kvartiribezposrednik.com/kvartiri-bez-posrednik/dolna-mitropolia)
 
-## Документи и калкулатори
+## Документи
 
-- [Договор за наем](https://kvartiribezposrednik.com/dogovor)
-- [Приемо-предавателен протокол](https://kvartiribezposrednik.com/dokumenti/priemo-predavatelen-protokol): Образец на приемо-предавателен протокол за апартамент под наем и за вещи. Попълваш полетата, отпечатваш или запазваш PDF. Безплатно, без регистрация.
-- [Предизвестие за прекратяване на договор за наем](https://kvartiribezposrednik.com/dokumenti/predizvestie): Образец на предизвестие от наемател или собственик и покана за неплатен наем. Избираш случая, попълваш датите и отпечатваш. Безплатно.
-- [Анекс към договор за наем](https://kvartiribezposrednik.com/dokumenti/aneks): Образец на анекс към договор за наем: нова цена, удължаване на срока, смяна на наемател. Попълваш и отпечатваш. Безплатно, без регистрация.
-- [Разписка за капаро, депозит или наем](https://kvartiribezposrednik.com/dokumenti/razpiska): Образец на разписка за платен наем, депозит или капаро за квартира. Сумата се изписва и с думи. Попълваш и отпечатваш безплатно.
-- [Съгласие за адресна регистрация](https://kvartiribezposrednik.com/dokumenti/saglasie-adresna-registratsia): Образец на съгласие от собственика за настоящ или постоянен адрес на наемател. С обяснение къде се подписва и какво още се носи в общината.
-- [Калкулатор за данък наем](https://kvartiribezposrednik.com/kalkulatori/danak-naem)
-- [Колко струва наемът](https://kvartiribezposrednik.com/kalkulatori/naem)
+Попълват се в браузъра и нищо не се изпраща. Има ги и като празни бланки в Word и PDF.
+
+- [Договор за наем на апартамент, с протокол](https://kvartiribezposrednik.com/dogovor): срок, наем, депозит, ремонти, предизвестие, адресна регистрация, по Закона за задълженията и договорите
+- [Приемо-предавателен протокол](https://kvartiribezposrednik.com/dokumenti/priemo-predavatelen-protokol): Приемо-предавателен протокол за апартамент под наем и за вещи. Попълваш го на телефона или сваляш празна бланка в Word и PDF. Безплатно, без регистрация.
+- [Предизвестие за прекратяване на договор за наем](https://kvartiribezposrednik.com/dokumenti/predizvestie): Предизвестие от наемател или от собственик и покана за неплатен наем. Избираш случая, попълваш датите и сваляш в Word или PDF. Безплатно.
+- [Анекс към договор за наем](https://kvartiribezposrednik.com/dokumenti/aneks): Анекс към договор за наем: нова цена, удължаване на срока, смяна на наемател. Попълваш го или сваляш празна бланка в Word и PDF. Безплатно.
+- [Разписка за получена сума: капаро, депозит или наем](https://kvartiribezposrednik.com/dokumenti/razpiska): Разписка за получена сума: за капаро, депозит, платен наем или друго. Сумата се изписва и с думи. Попълваш я или сваляш бланка в Word и PDF.
+- [Съгласие за адресна регистрация](https://kvartiribezposrednik.com/dokumenti/saglasie-adresna-registratsia): Съгласие от собственика за настоящ или постоянен адрес на наемател. В Word и PDF, с обяснение къде се подписва и какво още се носи в общината.
+- [Договор за наем на гараж или паркомясто](https://kvartiribezposrednik.com/dokumenti/dogovor-naem-garazh): Договор за наем на гараж, паркомясто или мазе. Попълваш наема, срока и адреса и сваляш в Word или PDF. Безплатно, без регистрация.
+
+### Празни бланки
+
+- Договор за наем на жилище, с протокол: [Word](https://kvartiribezposrednik.com/blanki/dogovor-za-naem.docx), [PDF](https://kvartiribezposrednik.com/blanki/dogovor-za-naem.pdf)
+- Приемо-предавателен протокол при нанасяне: [Word](https://kvartiribezposrednik.com/blanki/priemo-predavatelen-protokol.docx), [PDF](https://kvartiribezposrednik.com/blanki/priemo-predavatelen-protokol.pdf)
+- Приемо-предавателен протокол при изнасяне: [Word](https://kvartiribezposrednik.com/blanki/protokol-iznasyane.docx), [PDF](https://kvartiribezposrednik.com/blanki/protokol-iznasyane.pdf)
+- Приемо-предавателен протокол за вещи: [Word](https://kvartiribezposrednik.com/blanki/protokol-veshti.docx), [PDF](https://kvartiribezposrednik.com/blanki/protokol-veshti.pdf)
+- Предизвестие от наемател: [Word](https://kvartiribezposrednik.com/blanki/predizvestie-ot-naematel.docx), [PDF](https://kvartiribezposrednik.com/blanki/predizvestie-ot-naematel.pdf)
+- Предизвестие от собственик: [Word](https://kvartiribezposrednik.com/blanki/predizvestie-ot-naemodatel.docx), [PDF](https://kvartiribezposrednik.com/blanki/predizvestie-ot-naemodatel.pdf)
+- Покана за неплатен наем: [Word](https://kvartiribezposrednik.com/blanki/pokana-neplaten-naem.docx), [PDF](https://kvartiribezposrednik.com/blanki/pokana-neplaten-naem.pdf)
+- Анекс към договор за наем: [Word](https://kvartiribezposrednik.com/blanki/aneks-dogovor-za-naem.docx), [PDF](https://kvartiribezposrednik.com/blanki/aneks-dogovor-za-naem.pdf)
+- Разписка за капаро: [Word](https://kvartiribezposrednik.com/blanki/razpiska-kaparo.docx), [PDF](https://kvartiribezposrednik.com/blanki/razpiska-kaparo.pdf)
+- Разписка за депозит: [Word](https://kvartiribezposrednik.com/blanki/razpiska-depozit.docx), [PDF](https://kvartiribezposrednik.com/blanki/razpiska-depozit.pdf)
+- Разписка за платен наем: [Word](https://kvartiribezposrednik.com/blanki/razpiska-naem.docx), [PDF](https://kvartiribezposrednik.com/blanki/razpiska-naem.pdf)
+- Разписка за получена сума: [Word](https://kvartiribezposrednik.com/blanki/razpiska-poluchena-suma.docx), [PDF](https://kvartiribezposrednik.com/blanki/razpiska-poluchena-suma.pdf)
+- Съгласие за адресна регистрация: [Word](https://kvartiribezposrednik.com/blanki/saglasie-adresna-registratsia.docx), [PDF](https://kvartiribezposrednik.com/blanki/saglasie-adresna-registratsia.pdf)
+- Договор за наем на гараж: [Word](https://kvartiribezposrednik.com/blanki/dogovor-naem-garazh.docx), [PDF](https://kvartiribezposrednik.com/blanki/dogovor-naem-garazh.pdf)
+- Договор за наем на паркомясто: [Word](https://kvartiribezposrednik.com/blanki/dogovor-naem-parkomyasto.docx), [PDF](https://kvartiribezposrednik.com/blanki/dogovor-naem-parkomyasto.pdf)
+
+## Калкулатори
+
+- [Данък върху наема](https://kvartiribezposrednik.com/kalkulatori/danak-naem): 9% от получения наем за физически лица, по тримесечия и със срокове
+- [Колко струва наемът](https://kvartiribezposrednik.com/kalkulatori/naem): по град, брой стаи и площ
 
 ## Наръчник
+
+Всяка статия има източници и дата на проверка.
 
 - [Комисион и скрити такси при наем: какво плащаш първия ден](https://kvartiribezposrednik.com/saveti/skriti-taksi-i-komisioni): Колко е комисионът при наем, кой го плаща и кои такси изскачат накрая. Сметка за първия ден с агенция и без посредник.
 - [Оглед на квартира: 24 неща, които да провериш и попиташ](https://kvartiribezposrednik.com/saveti/ogled-na-kvartira): Списък за оглед на квартира под наем: вода, ток, влага, шум, отопление, вход и въпроси към хазяина. Отваряш го на телефона и отмяташ.
@@ -46,9 +186,17 @@
 - [Данък върху наема: колко е, кога се плаща и как се декларира](https://kvartiribezposrednik.com/saveti/danak-naem): Данъкът върху наема за физически лица е 9% от получената сума. Срокове по тримесечия, декларация по чл. 55 и годишна декларация, с примери в евро.
 - [Наемателят не плаща: какво може и какво не може хазяинът](https://kvartiribezposrednik.com/saveti/naematel-ne-plashta): Стъпките при неплатен наем: покана, разваляне, съд, съдебен изпълнител. И защо смяната на патрона е най-скъпата грешка.
 - [Квартира за студенти: кога да търсиш, колко струва и какво да подпишеш](https://kvartiribezposrednik.com/saveti/kvartira-za-studenti): Обичайни наеми за едностаен в студентските градове, кога да започнеш, как се дели наемът със съквартиранти и кой подписва договора.
-- [Стая под наем и съквартиранти: как да се разберете от началото](https://kvartiribezposrednik.com/saveti/staya-i-sakvartiranti): Кога стаята е по-добра от квартира, как се делят наемът и сметките, кой подписва и какво става, когато някой се изнесе.
+- [Стая под наем и съквартиранти: как да се разберете от началото](https://kvartiribezposrednik.com/saveti/staya-i-sakvartiranti): Колко излиза стая под наем в София, Варна, Пловдив и още шест града, как се делят наемът и сметките, кой подписва и какво става, когато някой се изнесе.
 - [Квартира с куче или котка: как да убедиш хазяина](https://kvartiribezposrednik.com/saveti/kuche-ili-kotka-pod-naem): Какво да кажеш при обаждането, как се урежда в договора, колко се плаща за куче във входа и какво да предложиш вместо спор.
 - [Такса вход и домова книга: какво плаща наемателят и какво собственикът](https://kvartiribezposrednik.com/saveti/taksa-vhod-i-domova-kniga): Наемателят плаща текущите разходи, собственикът ремонтите. Колко се плаща за деца, при отсъствие и за куче, и кой подава декларацията за книгата.
 - [Къде да живееш в София: кварталите и колко струва всеки](https://kvartiribezposrednik.com/saveti/kvartali-na-sofia): Кой квартал в София е за студенти, кой е до метро, кой е по-тих и колко е двустайният във всеки. С числа от 25 декември 2026 г.
 - [Къде да живееш във Варна: кварталите, цените и лятото](https://kvartiribezposrednik.com/saveti/kvartali-na-varna): Чайка, Левски, Бриз, Възраждане, Аспарухово: за кого е кой квартал във Варна, колко е двустайният във всеки и какво става през лятото.
 - [Къде да живееш в Пловдив: Тракия, Кършияка или под тепетата](https://kvartiribezposrednik.com/saveti/kvartali-na-plovdiv): Колко е двустайният в Тракия, Кършияка, Кючук Париж и центъра на Пловдив, къде търсят студентите и какво да провериш в старите къщи.
+- [Общинско жилище: кой има право и как се кандидатства](https://kvartiribezposrednik.com/saveti/obshtinsko-zhilishte): Кой може да кандидатства за общинско жилище, какви документи се носят, как тръгва редът и за колко време се дава. С числа от истинска наредба.
+
+## За сайта
+
+- [Как работи](https://kvartiribezposrednik.com/kak-raboti)
+- [За хазяи](https://kvartiribezposrednik.com/za-hazyai)
+- [Въпроси и отговори](https://kvartiribezposrednik.com/faq)
+- [За нас](https://kvartiribezposrednik.com/za-nas) и [контакти](https://kvartiribezposrednik.com/kontakti)

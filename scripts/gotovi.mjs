@@ -165,7 +165,70 @@ if (!DIST) await writeFile(BOOK, '{\n' + Object.entries(dates).map(([p, d]) => `
 await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: ${BASE}/domofon\nDisallow: ${BASE}/az\nDisallow: ${BASE}/domoupravitel\n\nSitemap: ${SITE}/karta.xml\nSite-map: ${BAZA_URL}/functions/v1/karta/obyavi.txt\nSite-map: ${BAZA_URL}/functions/v1/karta/obyavi.xml\n`)
 const rfc = (d) => new Date(d + 'T08:00:00Z').toUTCString()
 await writeFile(join(OUT, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>\n<title>Наръчникът на Вход Б</title><link>${url('/saveti')}</link><description>Кратки статии за квартири под наем, с източници и дата на проверка.</description><language>bg</language><atom:link href="${url('/rss.xml')}" rel="self" type="application/rss+xml"/>\n${tips.map((t) => `<item><title>${esc(t.title)}</title><link>${url('/saveti/' + t.slug)}</link><guid>${url('/saveti/' + t.slug)}</guid><pubDate>${rfc(t.checked)}</pubDate><description>${esc(t.description)}</description></item>`).join('\n')}\n</channel></rss>\n`)
-await writeFile(join(OUT, 'llms.txt'), `# Вход Б\n\n> Български сайт за квартири под наем без посредник: ${SITE}. Обявите са само от собственици, без комисион за двете страни. Наемателят се представя с визитка, собственикът решава на кого да отвори, телефоните се виждат чак тогава. Наръчникът, документите и калкулаторите са безплатни и не искат регистрация.\n\n## Квартири\n\n- [Всички ${CITIES.length} града](${seo.absolute(PLACE)}): по страница за всеки град с обявите, обичайния наем, кварталите и къде се прави адресна регистрация\n${BIG.map((c) => `- [Квартири ${c.prep} ${c.name}](${seo.absolute(cityPath(c.slug))})`).join('\n')}\n- [Обичайни наеми по градове](${seo.absolute('/naemi')})\n\n## Документи и калкулатори\n\n- [Договор за наем](${seo.absolute('/dogovor')})\n${DOCS.map((d) => `- [${d.title}](${seo.absolute('/dokumenti/' + d.slug)}): ${d.description}`).join('\n')}\n- [Калкулатор за данък наем](${seo.absolute('/kalkulatori/danak-naem')})\n- [Колко струва наемът](${seo.absolute('/kalkulatori/naem')})\n\n## Наръчник\n\n${tips.map((t) => `- [${t.title}](${seo.absolute('/saveti/' + t.slug)}): ${t.description}`).join('\n')}\n`)
+/* ───── за изкуствения интелект: llms.txt е картата, llms-full.txt е самият текст ───── */
+const { RENTS, RENTS_AS_OF, RENTS_SOURCE, twoRoom } = await load('/src/data/naemi.ts')
+const { BLANKI, blankUrl } = await load('/src/lib/blanki.ts')
+const { QA } = await load('/src/data/faq.ts')
+const abs = (p) => seo.absolute(p), money = (v) => (v ? `${v} €` : ''), day = (d) => d.split('-').reverse().join('.')
+const rows = CITIES.filter((c) => RENTS[c.name]).map((c) => ({ c, r: RENTS[c.name] })).sort((x, y) => y.r.m2 - x.r.m2)
+const rents = `| Град | На м² | Едностаен | Двустаен | Тристаен |\n| --- | --- | --- | --- | --- |\n${rows.map(({ c, r }) => `| ${c.name} | ${String(r.m2).replace('.', ',')} € | ${money(r.one)} | ${r.two ? money(r.two) : `около ${money(twoRoom(c.name))}`} | ${money(r.three)} |`).join('\n')}\n\nМедиана на поисканите наеми за апартаменти в ${RENTS_SOURCE.name} към ${day(RENTS_AS_OF)} г. „Около“ значи 60 м² по цената на квадрат. Цялата таблица: ${abs('/naemi')}`
+const about = `# Вход Б
+
+> Български сайт за квартири под наем без посредник: ${SITE}. Обявите са само от собственици, комисион няма нито за наемателя, нито за собственика. Документите, калкулаторите и наръчникът са безплатни и не искат регистрация.
+
+## Накратко
+
+- Какво е: обяви за дългосрочен наем в ${CITIES.length} града в България, направо от собственика. Не е агенция и не взима процент.
+- За наемателя: търси с думи („двустаен в Чайка до 550, с куче“), попълва визитка веднъж и звъни на домофона на обявата. Безплатно е.
+- За собственика: обявата е безплатна и светва веднага. Телефонът му не се вижда, идват визитки и той решава на кого да отвори. Чак тогава двамата виждат телефоните си и точния адрес.
+- Срещу брокери: обява с комисион, платен оглед или пари преди оглед не светва. След огледа наемателите казват кой ги е посрещнал.
+- Първият ден без посредник струва два наема: първият месец и депозитът. През агенция към тях обикновено се добавя комисион от един наем.
+- Сайтът е нов. В кои градове има обяви сега, казва списъкът на живите обяви: ${BAZA_URL}/functions/v1/karta/obyavi.txt
+- Език: български. Цените са в евро.
+`
+const list = `## Обичайни наеми по градове
+
+${rents}
+
+## Градове
+
+По страница за всеки град: обявите, обичайният наем, кварталите, къде се прави адресна регистрация и кои градове са наблизо. Всички: ${abs(PLACE)}
+
+${CITIES.map((c) => `- [Квартири ${c.prep} ${c.name}](${abs(cityPath(c.slug))})`).join('\n')}
+
+## Документи
+
+Попълват се в браузъра и нищо не се изпраща. Има ги и като празни бланки в Word и PDF.
+
+- [Договор за наем на апартамент, с протокол](${abs('/dogovor')}): срок, наем, депозит, ремонти, предизвестие, адресна регистрация, по Закона за задълженията и договорите
+${DOCS.map((d) => `- [${d.title}](${abs('/dokumenti/' + d.slug)}): ${d.description}`).join('\n')}
+
+### Празни бланки
+
+${BLANKI.map((b) => `- ${b.name}: [Word](${abs(blankUrl(b.file, 'docx'))}), [PDF](${abs(blankUrl(b.file, 'pdf'))})`).join('\n')}
+
+## Калкулатори
+
+- [Данък върху наема](${abs('/kalkulatori/danak-naem')}): 9% от получения наем за физически лица, по тримесечия и със срокове
+- [Колко струва наемът](${abs('/kalkulatori/naem')}): по град, брой стаи и площ
+
+## Наръчник
+
+Всяка статия има източници и дата на проверка.
+
+${tips.map((t) => `- [${t.title}](${abs('/saveti/' + t.slug)}): ${t.description}`).join('\n')}
+
+## За сайта
+
+- [Как работи](${abs('/kak-raboti')})
+- [За хазяи](${abs('/za-hazyai')})
+- [Въпроси и отговори](${abs('/faq')})
+- [За нас](${abs('/za-nas')}) и [контакти](${abs('/kontakti')})
+`
+await writeFile(join(OUT, 'llms.txt'), `${about}- Целият текст на наръчника и въпросите в един файл: ${abs('/llms-full.txt')}\n\n${list}`)
+// връзките в статиите са без домейн, а извън сайта трябва да се знае накъде сочат
+const texts = await Promise.all(tips.map(async (t) => ({ t, body: JSON.parse(await readFile(`src/data/statii/${t.slug}.json`, 'utf8')).text.replace(/\]\((\/[^)]*)\)/g, (_, u) => `](${abs(u)})`).replace(/^(#+) /gm, '#$1 ') })))
+await writeFile(join(OUT, 'llms-full.txt'), `${about}\n## Обичайни наеми по градове\n\n${rents}\n\n## Въпроси и отговори\n\n${Object.values(QA).flat().map(([q, a]) => `### ${q}\n\n${a}`).join('\n\n')}\n\n${texts.map(({ t, body }) => `## ${t.title}\n\nАдрес: ${abs('/saveti/' + t.slug)}. Проверено на ${day(t.checked)} г.\n\n${t.brief.map((b) => `- ${b}`).join('\n')}\n\n${body}\n\nИзточници: ${t.sources.map((x) => `[${x.name}](${x.url})`).join(', ')}`).join('\n\n')}\n`)
 
 if (DIST) {
   await helper(await readdir('dist/assets'))

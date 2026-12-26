@@ -78,6 +78,13 @@
 .doccard-pic { grid-row: span 2; background: var(--bg2); border-radius: 8px; padding: 10px 8px 6px; align-self: center; }
 .doccard b { font-size: 20px; line-height: 1.16; align-self: end; }
 .doccard > span:last-child { font-size: 15.5px; line-height: 1.36; color: var(--ink2); }
+/* Празните бланки: редове с два малки линка */
+.blank-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; font-size: 16.5px; color: var(--ink2); }
+.blank-links { display: inline-flex; gap: 6px; flex: none; }
+.blank-links a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; font-weight: 750; color: var(--ink); text-underline-offset: 4px; }
+.blanki { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 18px 56px; padding-block: 22px 14px; scroll-margin-top: 90px; }
+.blanki li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 54px; padding-block: 6px; border-bottom: 1.5px solid var(--rule); line-height: 1.3; }
+.doccard.toblanks { grid-column: span 2; background: var(--roza-soft); }
 .docs-more { background: var(--bg2); }
 .howlist.plain { display: grid; gap: 18px; counter-reset: s; }
 .howlist.plain li { display: block; counter-increment: s; position: relative; padding: 0 0 0 50px; opacity: 1; }
@@ -124,6 +131,7 @@
 .cityguide { padding-top: 20px; }
 .cityguide h2:not(.h3):not(.label) { font-size: clamp(34px, 3.9vw, 54px); }
 .cityguide .stack > p { max-width: 36em; font-size: 18.5px; line-height: 1.52; }
+.cityguide .stack > p.small { font-size: 15.5px; line-height: 1.42; }
 .cg-money { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px clamp(28px, 5vw, 72px); align-items: center; }
 .cg-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .cg-nums li { display: grid; gap: 2px; padding: 16px 18px 18px; background: var(--bg2); border-radius: 8px; }
@@ -185,7 +193,7 @@
 }
 @media (max-width: 900px) { .show-s { display: inline-flex; } }
 @media (max-width: 860px) {
-  .calc, .cg-money, .cg-where, .firstwin, .papers-in, .contact, .two-ways { grid-template-columns: minmax(0, 1fr); }
+  .calc, .cg-money, .cg-where, .firstwin, .papers-in, .contact, .two-ways, .blanki { grid-template-columns: minmax(0, 1fr); }
   .tipgrid.three { grid-template-columns: 1fr 1fr; }
   .boxes { grid-template-columns: 1fr 1fr; }
   .abc { columns: 3; }
@@ -207,6 +215,7 @@
   .tipc:not(.big) p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .tipc.big { grid-column: auto; }
   .docgrid, .paperlist { grid-template-columns: minmax(0, 1fr); }
+  .doccard.toblanks { grid-column: auto; }
   .toolcard { grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; padding-right: 14px; }
   .abc { columns: 2; }
   .box { min-height: 106px; padding: 30px 14px 13px; gap: 1px; }

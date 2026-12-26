@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { find } from '../api/source'
 import type { Listing } from '../api/types'
 import { BIG, CITIES, REST, nearby, type City } from '../data/cities'
 import { NOTES } from '../data/gradove'
-import { CHEAP, RENTS, twoRoom } from '../data/naemi'
+import { DISTRICT_RENTS, RENTS, cheapest, roomRent, twoRoom } from '../data/naemi'
 import { TIPS } from '../data/saveti'
 import { eur, pl } from '../lib/format'
 import { cityPath, queryPath } from '../lib/slug'
@@ -35,12 +35,24 @@ export function Places() {
       </section>
       <section className="band tight"><div className="wrap faq-in"><h2>Какво значи без посредник</h2><Answers list={[
         ['Кой пуска обявите тук?', 'Собственикът на жилището или човек, упълномощен от него. Наемател може да пусне стая, ако има право да я преотдаде. Агенциите нямат място тук, дори без комисион.'],
-        ['Колко струва?', 'Нищо. Обявата е безплатна, звъненето е безплатно, комисион няма нито за наемателя, нито за собственика.'],
+        ['Колко струва?', <p key="k">Нищо. Обявата е безплатна, звъненето е безплатно, комисион няма нито за наемателя, нито за собственика. Целият път е в <Link to="/kak-raboti">как работи</Link>.</p>],
         ['Какво плащам първия ден?', 'Първия наем и депозита, обикновено общо два наема. През агенция към тях се добавя и комисион.'],
         ['Как да разбера, че е собственикът?', 'Под всяка обява пише дали наематели са потвърдили собственика след оглед. Преди подпис поискай да видиш документ за собственост и лична карта.'],
+        ['Има ли още въпроси?', <p key="v">Питали са ни за капаро, кучета, телефони и брокери. Отговорите са във <Link to="/faq">въпроси и отговори</Link>, а кои сме, пише в <Link to="/za-nas">за нас</Link>.</p>],
       ]} /></div></section>
     </>
   )
+}
+
+/**
+ * Квартал: връзка става, щом в него светне нещо. Дотогава е копче. Така човекът пак стига до него, за да си запази
+ * търсенето, а Google не обикаля стотици празни страници вместо истинските.
+ */
+function Quarter({ city, name, n, two }: { city: string; name: string; n: number; two?: number }) {
+  const nav = useNavigate()
+  const to = queryPath({ city, districts: [name] })
+  const inside = <>{name}{n > 0 ? <i className="cnt num">{n}</i> : two ? <span className="soft num">{eur(two)}</span> : null}</>
+  return n > 0 ? <Link className="chip" to={to}>{inside}</Link> : <button type="button" className="chip" onClick={() => void nav(to)}>{inside}</button>
 }
 
 /** Под обявите за града: колко струва, къде да гледаш, какво да питаш и кой е наблизо */
@@ -53,11 +65,14 @@ export function CityGuide({ city, list }: { city: City; list: Listing[] }) {
   const refTwo = ref ? twoRoom(ref.c.name)! : undefined
   const inCity = `${city.prep} ${city.name}`
   const reg = note?.office ?? `Община ${city.name}`
+  const hall = city.slug === 'sofia' ? 'Столична община' : city.slug === 'dobrich' ? 'Община град Добрич' : `Община ${city.name}`
   const own = TIPS.filter((t) => t.city === city.slug)
   const uni = note?.study?.length ? 'kvartira-za-studenti' : 'ot-ogled-do-dogovor'
   const tips = [...own, ...TIPS.filter((t) => [uni, 'ogled-na-kvartira', 'skriti-taksi-i-komisioni', 'izmami-s-kvartiri'].includes(t.slug))].slice(0, 4)
   const live = list.length
-  const cheap = CHEAP[city.name]
+  const cheap = cheapest(city.name)
+  const prices = DISTRICT_RENTS[city.name]
+  const room = roomRent(city.name)
   // по-евтин съсед: поне половин евро на квадрат разлика и до 60 км, за да има смисъл да пътуваш
   const cheaper = r && nearby(city, 80).find((x) => x.km <= 60 && RENTS[x.c.name] && RENTS[x.c.name]!.m2 <= r.m2 - 0.5)
   return (
@@ -70,17 +85,20 @@ export function CityGuide({ city, list }: { city: City; list: Listing[] }) {
         {r && <ul className="cg-nums">{r.one && <li><span>Едностаен</span><b className="x num">{eur(r.one)}</b></li>}<li className="on"><span>Двустаен</span><b className="x num">{eur(two!)}</b></li>{r.three && <li><span>Тристаен</span><b className="x num">{eur(r.three)}</b></li>}<li><span>На квадрат</span><b className="x num">{dec(r.m2)}{'\u00a0'}€</b></li></ul>}
       </section>
       <section className="cg-where"><div className="stack" style={{ '--g': '12px' } as CSSProperties}><h2>Къде да търсиш {inCity}</h2>{note && <p>{note.about}</p>}{note?.study && <p className="soft">Тук учат в: {note.study.join(', ')}.</p>}
-        {city.districts.length > 2 && <ul className="row perks">{city.districts.map((d) => <li key={d.name}><Link className="chip" to={queryPath({ city: city.name, districts: [d.name] })}>{d.name}</Link></li>)}</ul>}</div>
+        {city.districts.length > 2 && <ul className="row perks">{city.districts.map((d) => <li key={d.name}><Quarter city={city.name} name={d.name} n={list.filter((l) => l.district === d.name).length} two={prices?.find((x) => x[0] === d.name)?.[1]} /></li>)}</ul>}
+        {prices && <p className="soft small">Числото до квартала е обичайният наем за двустаен там.</p>}</div>
         {note && <aside className="brief"><p className="hand">Съседът казва</p><p>{note.tip}</p></aside>}</section>
       <section className="faq-in"><h2>Питат ни за {city.name}</h2><Answers list={[
         [`Има ли квартири от собственик ${inCity}?`, live ? `Да, сега ${live === 1 ? 'свети един прозорец' : `светят ${live} прозореца`}. Всички обяви при нас са от собственици и комисион няма.` : `Щом собственик пусне обява, тя излиза на тази страница. Запази търсенето и ще я видиш първи. Агенции при нас не пускат, затова понякога е тихо, но е истинско.`],
-        ...(r && (cheap || cheaper || r.one) ? [[`Къде са евтините квартири ${inCity}?`, <p key="c">{cheap ? <>По обявите двустаен излиза най-евтино в кварталите {cheap.map(([d, v], i) => <span key={d}>{i ? (i === cheap.length - 1 ? ' и ' : ', ') : ''}<Link to={queryPath({ city: city.name, districts: [d] })}>{d}</Link> (около {eur(v)})</span>)}. {own[0] && <>Всички са в <Link to={`/saveti/${own[0].slug}`}>статията за кварталите</Link>. </>}</> : r.one ? <>Едностаен се дава за около {eur(r.one)}, а стая излиза още по-малко. </> : null}{cheaper && <>Наблизо е по-евтино {cheaper.c.prep} <Link to={cityPath(cheaper.c.slug)}>{cheaper.c.name}</Link>, на {cheaper.km} км: {dec(RENTS[cheaper.c.name]!.m2)} € на квадрат срещу {dec(r.m2)} € тук.</>}</p>] as const] : []),
+        ...(r && (cheap || cheaper || r.one) ? [[`Къде са евтините квартири ${inCity}?`, <p key="c">{cheap ? <>По обявите двустаен излиза най-евтино в кварталите {cheap.map(([d, v, , as], i) => <span key={d}>{i ? (i === cheap.length - 1 ? ' и ' : ', ') : ''}{as ?? d} (около {eur(v)})</span>)}. {own[0] && <>Всички са в <Link to={`/saveti/${own[0].slug}`}>статията за кварталите</Link>. </>}</> : r.one ? <>Едностаен се дава за около {eur(r.one)}, а стая излиза още по-малко. </> : null}{cheaper && <>Наблизо е по-евтино {cheaper.c.prep} <Link to={cityPath(cheaper.c.slug)}>{cheaper.c.name}</Link>, на {cheaper.km} км: {dec(RENTS[cheaper.c.name]!.m2)} € на квадрат срещу {dec(r.m2)} € тук.</>}</p>] as const] : []),
+        ...(room ? [[`Колко струва стая под наем ${inCity}?`, <p key="s">Най-лесно се смята през тристаен: {eur(r!.three!)}, разделени на трима, са около {eur(room)} на човек, без сметките.{r!.one ? ` Цяло едностайно е около ${eur(r!.one)}.` : ''} Как се делят наемът и сметките, е в <Link to="/saveti/staya-i-sakvartiranti">стая под наем и съквартиранти</Link>.</p>] as const] : []),
         [`Може ли квартира без депозит ${inCity}?`, <p key="d">Може, ако собственикът е съгласен. Законът не го задължава да иска депозит, но обичайно е един наем{two ? `, тук около ${eur(two)} за двустаен` : ''}. Ако нямаш толкова наведнъж, предложи две вноски или по-дълъг срок. Повече има в <Link to="/saveti/depozit-pri-naem">депозит при наем</Link>.</p>],
+        ...(r ? [[`Как се кандидатства за общинско жилище ${inCity}?`, <p key="ob">Условията ги пише общинският съвет в наредба, а списъкът се прави наново всяка година. Намери наредбата в сайта на {hall} и питай там за общински жилища. Кой обикновено има право и какво се носи, е в <Link to="/saveti/obshtinsko-zhilishte">общинско жилище</Link>.</p>] as const] : []),
         [`Къде се прави адресна регистрация ${inCity}?`, <p key="r">Настоящият адрес се заявява в {reg}, в срок 30 дни след преместването. Носиш лична карта, договора за наем и съгласие на собственика. Подробно е в <Link to="/saveti/adresna-registratsia-pod-naem">адресна регистрация под наем</Link>.</p>],
-        [`Даваш квартира ${inCity}. Откъде да започнеш?`, <p key="o">{r ? `Сметни цената по площ: около ${dec(r.m2)} € на квадрат е обичайното. ` : ''}Снимай на дневна светлина и <Link to="/pusni">пусни обява</Link>. Безплатна е, а телефонът ти не се вижда, докато не отвориш на човека.</p>],
+        [`Даваш квартира ${inCity}. Откъде да започнеш?`, <p key="o">{r ? `Сметни цената по площ: около ${dec(r.m2)} € на квадрат е обичайното. ` : ''}Снимай на дневна светлина и <Link to="/pusni">пусни обява</Link>. Безплатна е, а телефонът ти не се вижда, докато не отвориш на човека. Какво още получаваш, е в <Link to="/za-hazyai">за хазяи</Link>.</p>],
       ]} /></section>
       <section className="stack" style={{ '--g': '18px' } as CSSProperties}><h2 className="h3">Преди да тръгнеш на оглед</h2><div className="tipgrid four">{tips.map((t) => <TipCard key={t.slug} t={t} />)}</div></section>
-      <nav aria-label="Наблизо"><h2 className="label">Квартири под наем наблизо</h2><ul className="row perks">{near.map(({ c, km }) => <li key={c.slug}><Link className="chip" to={cityPath(c.slug)}>{c.name}<span className="soft">{km} км</span></Link></li>)}<li><Link className="chip" to="/kvartiri-bez-posrednik">Всички градове</Link></li></ul></nav>
+      <nav aria-label="Наблизо" className="stack" style={{ '--g': '10px' } as CSSProperties}><h2 className="label">Квартири под наем наблизо</h2><ul className="row perks">{near.map(({ c, km }) => <li key={c.slug}><Link className="chip" to={cityPath(c.slug)}>{c.name}<span className="soft num">{km} км{twoRoom(c.name) ? `, ${eur(twoRoom(c.name)!)}` : ''}</span></Link></li>)}<li><Link className="chip" to="/kvartiri-bez-posrednik">Всички градове</Link></li></ul>{near.some((x) => twoRoom(x.c.name)) && <p className="soft small">Километрите са по права линия, а сумата е обичайният наем за двустаен.</p>}</nav>
       {r && <RentsNote />}
     </div>
   )

@@ -38,7 +38,7 @@ describe('адреси', () => {
 describe('как изглеждаме отвън', () => {
   it('има заглавие, описание и картинка', () => {
     const h = listHead({ city: 'Варна', districts: ['Чайка'], kinds: ['two'] }, 3)
-    expect(h.title).toBe('Двустайни апартаменти под наем в Чайка, Варна от собственик | Вход Б')
+    expect(h.title).toBe('Двустайни апартаменти под наем в Чайка, Варна от собственик')
     expect(h.image).toBe('/og/varna.png')
     expect(h.index).toBe(true)
     expect(listHead({ city: 'Варна', districts: ['Чайка'] }, 0).index).toBe(false)

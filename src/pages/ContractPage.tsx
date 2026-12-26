@@ -4,18 +4,15 @@ import { one } from '../api/source'
 import { api } from '../api'
 import { CityOptions } from '../ui/CityOptions'
 import { KINDS, KIND_KEYS } from '../data/dict'
-import { contract, contractText, dealFrom, type Deal } from '../lib/contract'
+import { HANDOVER, contract, contractText, contractWord, dealFrom, handoverIntro, type Deal } from '../lib/contract'
 import { useApp, useLoad } from '../state'
 import { Field, Stepper, Switch } from '../ui/bits'
-import { Icon } from '../ui/icons'
-import { Answers, Art, Crumbs, ToolCard } from '../ui/page'
-
-const ITEMS = ['Ключове от входа, бр.', 'Ключове от апартамента, бр.', 'Ключ от пощенска кутия', 'Чип или дистанционно', 'Показание на електромера, дневна', 'Показание на електромера, нощна', 'Показание на водомера, топла', 'Показание на водомера, студена', 'Показание на топломера', 'Климатик и дистанционно', 'Хладилник', 'Пералня', 'Печка', 'Бойлер', 'Легло и матрак', 'Гардероб', 'Маса и столове', 'Диван']
+import { Answers, Art, Crumbs, PaperButtons, ToolCard } from '../ui/page'
 
 export function ContractPage() {
   const [p] = useSearchParams()
   const code = p.get('obyava')
-  const { me, toast } = useApp()
+  const { me } = useApp()
   const l = useLoad(() => (code ? one(code) : Promise.resolve(null)), [code])
   const [d, setD] = useState<Deal>(() => dealFrom(null))
   useEffect(() => {
@@ -26,8 +23,6 @@ export function ContractPage() {
   }, [l.data, me])
   const set = (x: Partial<Deal>) => setD((y) => ({ ...y, ...x }))
   const c = useMemo(() => contract(d), [d])
-  const framed = typeof window !== 'undefined' && window.self !== window.top
-  const print = () => (framed ? toast('В прегледа печатът е изключен. Копирай текста или отвори истинския сайт.') : window.print())
   const n = (v: string) => Number(v.replace(/\D/g, '')) || 0
   return (
     <>
@@ -36,7 +31,7 @@ export function ContractPage() {
         <Crumbs list={[['Документи', '/dokumenti']]} />
         <h1 className="h2">Договор за наем на апартамент</h1>
         <p className="lead">Попълваш полетата и договорът се пише сам. С него излиза и протоколът за ключовете и електромера.</p>
-        <div className="row"><button type="button" className="btn" onClick={print}><Icon name="print" />Отпечатай или запази PDF</button><button type="button" className="btn quiet" onClick={() => navigator.clipboard.writeText(contractText(d)).then(() => toast('Текстът е копиран.'), () => toast('Браузърът не позволи копиране.', { bad: true }))}><Icon name="copy" />Копирай</button></div>
+        <PaperButtons word={() => contractWord(d)} text={() => contractText(d)} file="dogovor-za-naem" blank={{ file: 'dogovor-za-naem', name: 'Договор за наем' }} />
         <div className="cols2"><Field id="k-l" label="Наемодател"><input id="k-l" className="in" value={d.landlord} onChange={(e) => set({ landlord: e.target.value })} placeholder="Трите имена" /></Field><Field id="k-t" label="Наемател"><input id="k-t" className="in" value={d.tenant} onChange={(e) => set({ tenant: e.target.value })} placeholder="Трите имена" /></Field></div>
         <p className="hint">ЕГН и номер на лична карта не питаме. Пишете ги на ръка върху листа.</p>
         <div className="cols2"><Field id="k-k" label="Жилище"><select id="k-k" className="in" value={d.kind} onChange={(e) => set({ kind: e.target.value })}>{KIND_KEYS.map((k) => <option key={k}>{KINDS[k].art}</option>)}</select></Field><Field id="k-a" label="Площ"><div className="unit"><input id="k-a" className="in" inputMode="numeric" value={d.area || ''} onChange={(e) => set({ area: n(e.target.value) })} /><span>м²</span></div></Field></div>
@@ -50,8 +45,8 @@ export function ContractPage() {
       </div>
       <div className="papers">
         <article className="paper"><h2>Договор за наем на жилище</h2>{c.intro.map((x, i) => <p key={i}>{x}</p>)}{c.clauses.map((x, i) => <section key={x.t}><h3>{i + 1}. {x.t}</h3>{x.p.map((t, k) => <p key={k}><b>{i + 1}.{k + 1}.</b> {t}</p>)}</section>)}<div className="last">{c.end.map((x) => <p key={x}>{x}</p>)}<div className="signs"><span>Наемодател:</span><span>Наемател:</span></div></div></article>
-        <article className="paper protocol"><h2>Приемо-предавателен протокол</h2><p>Към договора за наем на {d.kind} в гр. {d.city}{d.address ? `, ${d.address}` : ''}. Днес, .................... г., Наемодателят предаде, а Наемателят прие Жилището в следното състояние:</p>
-          <table><thead><tr><th>Какво</th><th>Предадено</th><th>Върнато</th></tr></thead><tbody>{ITEMS.map((x) => <tr key={x}><td>{x}</td><td /><td /></tr>)}</tbody></table><p>Забележки по стени, под, дограма и уреди: ................................................................................................................................................................................................</p><p>Снимки са направени на .................... г. и са изпратени на двете страни.</p><div className="signs"><span>Наемодател:</span><span>Наемател:</span></div></article>
+        <article className="paper protocol"><h2>Приемо-предавателен протокол</h2><p>{handoverIntro(d)}</p>
+          <table><thead><tr><th>Какво</th><th>Предадено</th><th>Върнато</th></tr></thead><tbody>{HANDOVER.map((x) => <tr key={x}><td>{x}</td><td /><td /></tr>)}</tbody></table><p>Забележки по стени, под, дограма и уреди: ................................................................................................................................................................................................</p><p>Снимки са направени на .................... г. и са изпратени на двете страни.</p><div className="signs"><span>Наемодател:</span><span>Наемател:</span></div></article>
       </div>
     </div></section>
     <section className="band tight no-print docs-more"><div className="wrap faq-in">
@@ -69,7 +64,9 @@ export function ContractPage() {
 }
 
 const ASK = [
+  ['Има ли го в Word?', 'Да. „Свали в Word“ дава договора с това, което си попълнил, заедно с протокола, и можеш да го дооправиш на компютъра. Ако пишете на ръка, вземи празната бланка в Word или PDF.'],
   ['Валиден ли е договорът без нотариус?', 'Да. Писмен договор с двата подписа важи. Заверката на подписите дава сигурна дата и помага, ако се стигне до събиране на неплатен наем или до продажба на жилището.'],
+  ['А ако наемаме и гараж?', <p key="g">Може с едно изречение в „Още нещо, за което сте се разбрали“. Ако собственикът или срокът е друг, има отделен <Link to="/dokumenti/dogovor-naem-garazh">договор за гараж или паркомясто</Link>.</p>],
   ['За какъв срок се сключва?', 'Обикновено за една година. Законът позволява най-много десет (чл. 229 от ЗЗД). Ако не пишете срок, договорът е безсрочен и се прекратява с едномесечно предизвестие.'],
   ['Може ли да се прекрати по-рано?', 'Ако в него има предизвестие, да. В нашия образец избираш от един до три месеца и важи и за двамата.'],
   ['Кой плаща сметките и ремонтите?', 'Наемателят плаща ползването и дребните поправки, собственикът големите. В образеца това е написано, за да няма спор.'],
@@ -78,6 +75,6 @@ const ASK = [
 ] as const
 const MORE = [
   { to: '/dokumenti/priemo-predavatelen-protokol', art: 'pero', patch: 'nebe', t: 'Приемо-предавателен протокол', d: 'Самостоятелен, и за изнасяне.' },
-  { to: '/dokumenti/razpiska', art: 'razpiska', patch: 'limon', t: 'Разписка', d: 'За капаро, депозит или наем.' },
+  { to: '/dokumenti/razpiska', art: 'razpiska', patch: 'limon', t: 'Разписка за получена сума', d: 'За капаро, депозит или наем.' },
   { to: '/dokumenti/saglasie-adresna-registratsia', art: 'kutiya', patch: 'shamfastak', t: 'Съгласие за адресна регистрация', d: 'От собственика за общината.' },
 ]

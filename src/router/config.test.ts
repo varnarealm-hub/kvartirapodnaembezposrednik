@@ -88,6 +88,31 @@ describe('готовите страници', () => {
       expect(existsSync('public' + img), `${p}: ${img}`).toBe(true)
     }
   })
+  it('заглавията и описанията се събират в Google, а подзаглавията не прескачат', () => {
+    for (const p of pages) {
+      const s = html(p); const un = (x: string) => x.replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+      const title = un(/<title>([^<]+)<\/title>/.exec(s)![1]!); const text = un(/<meta name="description" content="([^"]+)"/.exec(s)![1]!)
+      expect(title.length, `${p}: ${title}`).toBeLessThanOrEqual(60)
+      expect(text.length, `${p}: ${text}`).toBeLessThanOrEqual(160); expect(text.length, `${p}: ${text}`).toBeGreaterThanOrEqual(50)
+      const levels = [...(/<main[^>]*>([\s\S]*)<\/main>/.exec(s)![1]!).matchAll(/<h([1-6])[ >]/g)].map((m) => Number(m[1]))
+      levels.forEach((n, i) => expect(n - (levels[i - 1] ?? 0), `${p}: подзаглавие ${n} след ${levels[i - 1] ?? 0}`).toBeLessThanOrEqual(1))
+    }
+  })
+  it('не пращат Google в празни страници: сочат само към картата, към файлове и към няколко работни адреса', () => {
+    const own = new Set([...pages, '/tarsi', '/lyubimi', '/domofon', '/az']); const extra = new Set<string>()
+    for (const p of pages) for (const m of html(p).matchAll(/<a [^>]*href="(\/[^"#?]*)/g)) { const u = m[1]!.replace(/(.)\/$/, '$1'); if (!own.has(u) && !/\.(docx|pdf|png|xml|txt)$/.test(u)) extra.add(u) }
+    expect([...extra]).toEqual([])
+  })
+  it('ключът за Bing е във файл със същото име', () => {
+    const keys = readdirSync('public').filter((f) => /^[0-9a-f]{32}\.txt$/.test(f))
+    expect(keys.length).toBe(1); expect(readFileSync(`public/${keys[0]}`, 'utf8')).toBe(keys[0]!.slice(0, 32))
+  })
+  it('llms.txt сочи само към истински адреси, а пълният текст има всяка статия', () => {
+    const list = readFileSync('public/llms.txt', 'utf8'), full = readFileSync('public/llms-full.txt', 'utf8')
+    for (const m of list.matchAll(/\]\((https:[^)]+)\)/g)) { const u = m[1]!.slice(SITE_URL.length); expect(m[1], u).toContain(SITE_URL); expect(pages.includes(u) || existsSync('public' + u), u).toBe(true) }
+    for (const t of TIPS) expect(full, t.slug).toContain(`## ${t.title}`)
+    for (const c of CITIES) expect(list, c.name).toContain(`/${c.slug})`)
+  })
   it('връзките в тях водят до страници, които ги има', () => {
     const files = new Set(readdirSync('public').map((f) => '/' + f))
     const lost = new Set<string>()

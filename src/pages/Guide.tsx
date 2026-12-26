@@ -27,6 +27,7 @@ export function GuideIndex() {
           <label><input type="radio" name="tema" checked={!cat} onChange={() => setCat(null)} /><span>Всичко</span></label>
           {CATS.map((c) => <label key={c}><input type="radio" name="tema" checked={cat === c} onChange={() => setCat(c)} /><span>{CATEGORIES[c].name}</span></label>)}
         </div>
+        <h2 className="vh">{cat ? CATEGORIES[cat].name : 'Всички статии'}</h2>
         <div className="tipgrid">{list.map((t, i) => <TipCard key={t.slug} t={t} big={!cat && i === 0} />)}<Link to="/kontakti" className="askcard"><b className="x">Липсва ти нещо?</b><span>Питай ни. Ако не го знаем, ще го проверим и ще го напишем тук.</span></Link></div>
       </section>
     </>

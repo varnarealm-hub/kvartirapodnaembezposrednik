@@ -26,6 +26,12 @@ for (const [, url] of (await fetch(`${SITE}/robots.txt`, { signal: AbortSignal.t
   if (!(await fetch(url, { signal: AbortSignal.timeout(15000) }).then(async (r) => r.ok && /^(<\?xml|https:\/\/)/.test(await r.text()), () => false))) lost.push(url)
 }
 
+/* ───── файловете за сваляне и текстът за изкуствения интелект, щом навън е тази версия ───── */
+const files = []
+if (!old) for (const [f, start] of [['/blanki/dogovor-za-naem.docx', 'PK'], ['/blanki/dogovor-za-naem.pdf', '%PDF'], ['/llms.txt', '# Вход Б'], ['/llms-full.txt', '# Вход Б']]) {
+  if (!(await fetch(SITE + f, { signal: AbortSignal.timeout(15000) }).then(async (r) => r.ok && (await r.text()).startsWith(start), () => false))) files.push(`${f} не се отваря`)
+}
+
 /* ───── страниците ───── */
 const map = await fetch(`${SITE}/sitemap.xml`, { signal: AbortSignal.timeout(15000) }).then((r) => r.text(), () => '')
 const pages = [...map.matchAll(/<loc>https?:\/\/[^/<]+([^<]*)<\/loc>/g)].map((m) => m[1] || '/')
@@ -61,7 +67,7 @@ await browser.close()
 
 /* ───── какво намери ───── */
 wrong.sort()
-wrong.unshift(...[db, karta].filter(Boolean))
+wrong.unshift(...[db, karta, ...files].filter(Boolean))
 if (pages.length < 100) wrong.unshift(`картата на сайта има само ${pages.length - 3} страници`)
 const lines = [wrong.length ? `Портиерът отвори ${pages.length} страници на ${SITE}. Не са наред ${wrong.length}:` : `Портиерът отвори ${pages.length} страници на ${SITE}. Всичко е наред.`, ...wrong.slice(0, 12), ...(wrong.length > 12 ? [`и още ${wrong.length - 12}`] : []), ...(old ? ['Навън стои по-стара версия от тази в GitHub. В Readdy: Pull from GitHub, после публикувай.'] : []), ...(lost.length ? [`Google не стига до ${lost.join(' и ')}. Адресът идва от robots.txt.`] : [])]
 say(lines.join('\n'))

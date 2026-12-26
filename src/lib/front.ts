@@ -14,7 +14,8 @@ export type Tip = {
   related: string[]
   tool?: Tool
   city?: string
-  /** Кога са проверени фактите */
+  /** Кога е излязла и кога са проверени фактите */
+  published: string
   checked: string
   minutes: number
 }
@@ -48,6 +49,6 @@ export function readTip(slug: string, raw: string): Tip {
     brief: all('brief'), sources: all('source').map((s) => { const [name, url] = bars(s); return { name: name!, url: url! } }),
     related: (one('related') ?? '').split(',').map((x) => x.trim()).filter(Boolean),
     ...(to ? { tool: { to, title: tTitle!, text: tText ?? '' } } : {}), ...(one('city') ? { city: one('city')! } : {}),
-    checked: one('checked') ?? DEFAULT_CHECKED, minutes: Math.max(2, Math.round(words / 170)),
+    published: one('published') ?? DEFAULT_CHECKED, checked: one('checked') ?? DEFAULT_CHECKED, minutes: Math.max(2, Math.round(words / 170)),
   }
 }

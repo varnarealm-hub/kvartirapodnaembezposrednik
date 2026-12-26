@@ -14,7 +14,10 @@ import { PLACE, cityPath, listingUrl, queryPath } from './lib/slug'
 export type Head = { path: string; title: string; description: string; image: string; alt: string; index: boolean; ld?: object[]; type?: 'article' }
 
 export const BRAND = 'Вход Б'
-const end = (s: string) => `${s} | ${BRAND}`
+/** Google реже заглавията към 60-ия знак, а името на сайта и без това пише над тях. Затова „Вход Б“ стои само където се събира. */
+const end = (s: string) => (s.length + BRAND.length + 3 <= 60 ? `${s} | ${BRAND}` : s)
+/** Дългото, ако се събира, иначе късото */
+const fits = (long: string, short: string, max = 60) => (long.length <= max ? long : short)
 const og = (name: string) => `/og/${name}.png`
 export const absolute = (p: string) => (/^https?:/.test(p) ? p : SITE_URL + p)
 
@@ -31,9 +34,9 @@ export const homeHead = (): Head => ({
 
 export const STATIC: Record<string, Omit<Head, 'path' | 'index'> & { index?: boolean }> = {
   '/tarsi': { title: end('Търси квартира под наем от собственик'), description: 'Напиши с думи какво търсиш, например „двустаен в Чайка до 550, с куче“. Всички обяви са направо от собственика.', image: og('vhod-b'), alt: 'Шарен блок със светнали прозорци', index: false },
-  '/pusni': { title: end('Пусни обява за квартира безплатно'), description: 'Пусни обява безплатно. Телефонът ти не се вижда, идват визитки и ти избираш на кого да отвориш. Договорът и афишът са готови.', image: og('pusni'), alt: 'Афиш „Давам квартира“ с лентички и QR код' },
-  '/dogovor': { title: end('Договор за наем на апартамент: образец и бланка 2026'), description: 'Попълваш полетата и получаваш договор за наем на апартамент с приемо-предавателен протокол. Отпечатваш или запазваш PDF. Безплатно, без регистрация.', image: og('dogovor'), alt: 'Договор за наем с два подписа' },
-  '/kak-raboti': { title: end('Как работи: квартира без посредник, стъпка по стъпка'), description: 'Наемателят звъни на домофона и казва кой е, собственикът решава на кого да отвори. Как се пуска обява, как се уговаря оглед и как пазим от брокери.', image: og('vhod-b'), alt: 'Шарен блок със светнали прозорци' },
+  '/pusni': { title: end('Пусни безплатна обява за квартира под наем'), description: 'Обява за квартира под наем, безплатно и без агенция. Телефонът ти не се вижда, идват визитки и ти избираш на кого да отвориш. Договорът и афишът са готови.', image: og('pusni'), alt: 'Афиш „Давам квартира“ с лентички и QR код' },
+  '/dogovor': { title: end('Договор за наем на апартамент: бланка в Word и PDF'), description: 'Договор за наем на апартамент с приемо-предавателен протокол. Попълваш го тук и го сваляш в Word или PDF, или взимаш празна бланка. Безплатно, без регистрация.', image: og('dogovor'), alt: 'Договор за наем с два подписа' },
+  '/kak-raboti': { title: end('Как работи: квартира без посредник на стъпки'), description: 'Наемателят звъни на домофона и казва кой е, собственикът решава на кого да отвори. Как се пуска обява, как се уговаря оглед и как пазим от брокери.', image: og('vhod-b'), alt: 'Шарен блок със светнали прозорци' },
   '/za-hazyai': { title: end('Дай апартамент под наем без агенция и без комисион'), description: 'Безплатна обява за собственици. Телефонът ти не се вижда, идват визитки и ти избираш на кого да отвориш. С готов договор, протокол и афиш.', image: og('pusni'), alt: 'Афиш „Давам квартира“ с лентички и QR код' },
   '/za-nas': { title: end('За нас'), description: 'Защо направихме Вход Б, в какво вярваме и как проверяваме това, което пишем.', image: og('vhod-b'), alt: 'Вход Б' },
   '/kontakti': { title: end('Контакти'), description: 'Въпрос, грешка, подозрителна обява или идея. Пиши на Вход Б, чете го човек.', image: og('vhod-b'), alt: 'Вход Б' },
@@ -42,7 +45,7 @@ export const STATIC: Record<string, Omit<Head, 'path' | 'index'> & { index?: boo
   '/biskvitki': { title: end('Бисквитки'), description: 'Нямаме рекламни и следящи бисквитки. Ето какво пази браузърът ти и как да го махнеш.', image: og('vhod-b'), alt: 'Вход Б' },
   '/dostapnost': { title: end('Достъпност'), description: 'Какво сме направили, за да се ползва сайтът без мишка, с екранен четец и с увеличен текст, и какво още не е наред.', image: og('vhod-b'), alt: 'Вход Б' },
   '/obshi-usloviya': { title: end('Общи условия'), description: 'Правилата на Вход Б: кой може да пуска обяви, какво пазим и какво не правим.', image: og('vhod-b'), alt: 'Вход Б' },
-  '/politika-za-poveritelnost': { title: end('Поверителност'), description: 'Какви данни пази Вход Б, кой ги вижда и как да ги изтриеш.', image: og('vhod-b'), alt: 'Вход Б' },
+  '/politika-za-poveritelnost': { title: end('Поверителност'), description: 'Какви лични данни пази Вход Б, защо и колко време, кой ги вижда, как да си ги свалиш и как да изтриеш профила си с едно копче.', image: og('vhod-b'), alt: 'Вход Б' },
   '/kalkulatori/danak-naem': { title: end('Калкулатор данък наем 2026: колко и до кога'), description: 'Въвеждаш наема и виждаш данъка по тримесечия, сроковете и колко ти остава. За хора, които дават жилище под наем. Безплатно.', image: og('danak'), alt: 'Калкулатор с число 9%' },
   '/kalkulatori/naem': { title: end('Калкулатор наем: колко струва апартамент под наем'), description: 'Избираш град, стаи и площ и виждаш обичайния наем. За хазяи, които се чудят колко да поискат, и за наематели, които се чудят дали не е много.', image: og('naemi'), alt: 'Блокове с различни цени' },
   '/domofon': { title: end('Домофон'), description: 'Твоите звънения, разговори и огледи.', image: og('vhod-b'), alt: 'Вход Б', index: false },
@@ -50,19 +53,24 @@ export const STATIC: Record<string, Omit<Head, 'path' | 'index'> & { index?: boo
   '/az': { title: end('Моят профил'), description: 'Обявите ти, визитката ти и настройките.', image: og('vhod-b'), alt: 'Вход Б', index: false },
   '/domoupravitel': { title: end('Домоуправител'), description: 'Преглед на обявите и сигналите.', image: og('vhod-b'), alt: 'Вход Б', index: false },
 }
-export const staticHead = (path: string): Head => ({ index: true, ...(STATIC[path] ?? { title: end('Сбъркал си входа'), description: 'Тук няма такава страница.', image: og('vhod-b'), alt: 'Вход Б', index: false }), path })
+const DOCS_TRAIL: [string, string] = ['Документи и бланки', '/dokumenti']
+/** Името на страницата в пътечката, която Google показва над резултата */
+const NAMES: Record<string, string> = { '/pusni': 'Пусни обява', '/dogovor': 'Договор за наем', '/kak-raboti': 'Как работи', '/za-hazyai': 'За хазяи', '/za-nas': 'За нас', '/kontakti': 'Контакти', '/kalkulatori/danak-naem': 'Данък наем', '/kalkulatori/naem': 'Колко струва наемът' }
+export const staticHead = (path: string): Head => ({
+  index: true, ...(STATIC[path] ?? { title: end('Сбъркал си входа'), description: 'Тук няма такава страница.', image: og('vhod-b'), alt: 'Вход Б', index: false }), path,
+  ...(NAMES[path] ? { ld: [crumbs([BRAND, '/'], ...(/^\/(dogovor|kalkulatori)/.test(path) ? [DOCS_TRAIL] : []), [NAMES[path], path])] } : {}),
+})
 
 const page = (path: string, title: string, description: string, image: string, alt: string, ...trail: [string, string][]): Head => ({ path, title: end(title), description, image: og(image), alt, index: true, ld: [crumbs([BRAND, '/'], ...trail)] })
-const DOCS_TRAIL: [string, string] = ['Документи и калкулатори', '/dokumenti']
 export const guideHead = () => page('/saveti', 'Наръчник за наематели и хазяи: договор, депозит, данък', 'Кратки статии за квартири под наем: комисион, депозит, договор, предизвестие, данък, адресна регистрация, измами и квартали. С източници и дата на проверка.', 'narachnik', 'Табло с бележки', ['Наръчник', '/saveti'])
 export const tipHead = (t: Tip): Head => {
   const path = `/saveti/${t.slug}`
   return { path, title: end(t.seo), description: t.description, image: og(`saveti/${t.slug}`), alt: t.title, index: true, type: 'article', ld: [
-    { '@context': 'https://schema.org', '@type': 'Article', headline: t.title.slice(0, 110), description: t.description, inLanguage: 'bg', datePublished: '2026-12-25', dateModified: t.checked > '2026-12-25' ? t.checked : '2026-12-25', image: absolute(og(`saveti/${t.slug}`)), mainEntityOfPage: absolute(path), author: { '@type': 'Organization', name: BRAND, url: absolute('/za-nas') }, publisher: { '@type': 'Organization', name: BRAND, logo: { '@type': 'ImageObject', url: absolute('/icon-512.png') } }, citation: t.sources.map((x) => x.url) },
+    { '@context': 'https://schema.org', '@type': 'Article', headline: t.title.slice(0, 110), description: t.description, inLanguage: 'bg', datePublished: t.published, dateModified: t.checked > t.published ? t.checked : t.published, image: absolute(og(`saveti/${t.slug}`)), mainEntityOfPage: absolute(path), author: { '@type': 'Organization', name: BRAND, url: absolute('/za-nas') }, publisher: { '@type': 'Organization', name: BRAND, logo: { '@type': 'ImageObject', url: absolute('/icon-512.png') } }, citation: t.sources.map((x) => x.url) },
     crumbs([BRAND, '/'], ['Наръчник', '/saveti'], [t.title, path]),
   ] }
 }
-export const docsHead = () => page('/dokumenti', 'Документи за наем: договор, протокол, предизвестие, анекс', 'Готови документи за квартира под наем: договор, приемо-предавателен протокол, предизвестие, анекс, разписка и съгласие за адресна регистрация. Безплатно, за печат.', 'dokumenti', 'Договор за наем и химикалка', DOCS_TRAIL)
+export const docsHead = () => page('/dokumenti', 'Бланки за наем в Word и PDF: договор, протокол, анекс', 'Безплатни бланки за квартира под наем: договор, приемо-предавателен протокол, предизвестие, анекс и разписка. Попълваш ги тук или ги сваляш в Word и PDF.', 'dokumenti', 'Договор за наем и химикалка', DOCS_TRAIL)
 export const docHead = (d: DocSpec) => page(`/dokumenti/${d.slug}`, d.seo, d.description, `dokumenti/${d.slug}`, d.title, DOCS_TRAIL, [d.title, `/dokumenti/${d.slug}`])
 export const rentsHead = () => page('/naemi', 'Наеми в София, Варна, Пловдив и още 23 града: цени', 'Колко струва наемът на едностаен, двустаен и тристаен апартамент по градове и на квадратен метър. Числа от обявите към 25 декември 2026 г.', 'naemi', 'Блокове с различни цени', ['Наеми по градове', '/naemi'])
 export const placesHead = () => page(PLACE, 'Квартири без посредник по градове: 82 града', 'Избери град и виж квартири под наем без посредник, обичайния наем и кварталите. София, Варна, Пловдив, Бургас, Русе и още 77 града.', 'gradove', 'Пощенски кутии с имена на градове', ['Квартири без посредник', PLACE])
@@ -89,11 +97,12 @@ export function listHead(q: Query, count?: number): Head {
   const r = q.city ? RENTS[q.city] : undefined
   const clean = !path.includes('?')
   const top = !!c && path === cityPath(c.slug)
+  const said = `${top ? 'Квартири и апартаменти' : wide} под наем${rest} от собственик, без посредник и комисион.${count ? ` Сега ${count === 1 ? 'свети един прозорец' : `светят ${count} прозореца`}.` : ''}${r ? ` ${r.two ? `Двустаен е около ${r.two} €` : `Обичайният наем е ${String(r.m2).replace('.', ',')} € на м²`}.` : ''}`
   return {
     // квартал или вид без обяви не се дава на Google: празна страница не помага на никого. Градът има какво да каже и сам.
     path, index: clean && (top || !!count), image: og(c?.slug ?? 'vhod-b'), alt: c ? `Квартири без посредник ${c.prep} ${c.name}` : 'Шарен блок със светнали прозорци',
-    title: end(top ? `Квартири под наем${rest} без посредник, от собственик` : `${wide} под наем${rest} от собственик`),
-    description: `${top ? 'Квартири и апартаменти' : wide} под наем${rest} от собственик, без посредник и без комисион.${count ? ` Сега ${count === 1 ? 'свети един прозорец' : `светят ${count} прозореца`}.` : ''}${r ? ` ${r.two ? `Двустаен се дава за около ${r.two} €` : `Обичайният наем е ${String(r.m2).replace('.', ',')} € на квадрат`}. ` : ' '}Виж кварталите, цените и какво да питаш на огледа.`,
+    title: end(top ? fits(`Квартири под наем${rest} без посредник, от собственик`, `Квартири${rest} без посредник, от собственик`) : `${wide} под наем${rest} от собственик`),
+    description: fits(`${said} Виж цените, кварталите и какво да питаш на огледа.`, `${said} Виж цените и кварталите.`, 160),
     ld: c && clean ? [crumbs([BRAND, '/'], ['Квартири без посредник', PLACE], [`${c.name}`, cityPath(c.slug)], ...(top ? [] : [[listName(q), path] as [string, string]]))] : undefined,
   }
 }

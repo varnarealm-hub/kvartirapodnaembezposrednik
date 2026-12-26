@@ -1,8 +1,11 @@
-import type { CSSProperties, ReactNode } from 'react'
+import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { predmet } from '../art/predmeti'
 import { tipBySlug } from '../data/saveti'
 import { CATEGORIES, type Source, type Tip, type Tool } from '../lib/front'
+import type { WordDoc } from '../lib/word'
+import { SITE_URL } from '../adres'
+import { useApp } from '../state'
 import { Icon } from './icons'
 
 export const Art = ({ name, className }: { name: string; className?: string }) => <svg className={className} viewBox="0 0 200 160" aria-hidden="true" dangerouslySetInnerHTML={{ __html: predmet(name) }} />
@@ -39,3 +42,27 @@ export const TipCard = ({ t, big }: { t: Tip; big?: boolean }) => (
 export const Sources = ({ list }: { list: Source[] }) => (list.length ? <section className="sources"><h2 className="label">Източници</h2><ul>{list.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noopener">{s.name}</a></li>)}</ul></section> : null)
 
 export const Answers = ({ list }: { list: readonly (readonly [string, ReactNode])[] }) => <div>{list.map(([q, a]) => <details className="q" key={q}><summary>{q}</summary><div>{typeof a === 'string' ? <p>{a}</p> : a}</div></details>)}</div>
+
+/** Празната бланка като файл: за писане на ръка и за хората, които търсят направо файла */
+const blank = (file: string, ext: 'docx' | 'pdf') => `${import.meta.env.BASE_URL.replace(/\/$/, '')}/blanki/${file}.${ext}`
+const inPreview = () => typeof window !== 'undefined' && window.self !== window.top
+const NO_FILES = 'В прегледа файлове не се свалят. На истинския сайт работи.'
+export function BlankLinks({ file, name }: { file: string; name: string }) {
+  const { toast } = useApp()
+  const stop = (e: MouseEvent) => { if (inPreview()) { e.preventDefault(); toast(NO_FILES) } }
+  return <span className="blank-links"><a href={blank(file, 'docx')} download onClick={stop} aria-label={`${name}, празна бланка в Word`}>Word</a><a href={blank(file, 'pdf')} download onClick={stop} aria-label={`${name}, празна бланка в PDF`}>PDF</a></span>
+}
+
+/** Печат, Word и копиране: едни и същи копчета под договора и под всеки документ */
+export function PaperButtons({ word, text, file, blank: b }: { word: () => WordDoc; text: () => string; file: string; blank: { file: string; name: string } }) {
+  const { toast } = useApp()
+  const print = () => (inPreview() ? toast('В прегледа печатът е изключен. Копирай текста или отвори истинския сайт.') : window.print())
+  const save = () => inPreview() ? toast(NO_FILES) : void import('../lib/word').then((m) => toast(m.saveWord(word(), SITE_URL.replace(/^https?:\/\//, '') + window.location.pathname, file)), () => toast('Файлът не се получи. Опитай пак.', { bad: true }))
+  const copy = () => navigator.clipboard.writeText(text()).then(() => toast('Текстът е копиран.'), () => toast('Браузърът не позволи копиране.', { bad: true }))
+  return (
+    <div className="stack" style={{ '--g': '12px' } as CSSProperties}>
+      <div className="row"><button type="button" className="btn" onClick={print}><Icon name="print" />Отпечатай или запази PDF</button><button type="button" className="btn quiet" onClick={save}><Icon name="down" />Свали в Word</button><button type="button" className="btn quiet" onClick={() => void copy()}><Icon name="copy" />Копирай</button></div>
+      <p className="blank-row"><span>Или празна бланка:</span><BlankLinks {...b} /></p>
+    </div>
+  )
+}

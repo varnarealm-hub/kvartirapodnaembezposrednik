@@ -25,7 +25,7 @@ export function TaxCalc() {
   const t = rentTax(rent, from, Math.max(from, to), firm)
   return (
     <>
-      <PageHead patch="shamfastak" art="kalkulator" title="Калкулатор за данък наем" lead="Пишеш колко получаваш на месец и виждаш какво се внася, до коя дата и колко ти остава." crumbs={[['Документи и калкулатори', '/dokumenti']]} />
+      <PageHead patch="shamfastak" art="kalkulator" title="Калкулатор за данък наем" lead="Пишеш колко получаваш на месец и виждаш какво се внася, до коя дата и колко ти остава." crumbs={[['Документи и бланки', '/dokumenti']]} />
       <section className="wrap calc">
         <div className="stack" style={{ '--g': '22px' } as CSSProperties}>
           <Field id="c-r" label="Наем на месец"><div className="unit"><input id="c-r" className="in" inputMode="numeric" value={rent || ''} onChange={(e) => setRent(Math.min(99999, Number(e.target.value.replace(/\D/g, '')) || 0))} /><span>€</span></div></Field>
@@ -73,7 +73,7 @@ export function RentCalc() {
   const usual = kind === 'studio' ? r.one : kind === 'two' ? r.two : r.three
   return (
     <>
-      <PageHead patch="limon" art="moneti" title="Колко струва наемът в твоя град" lead="За хазяи, които се чудят колко да поискат, и за наематели, които се чудят дали не е много." crumbs={[['Документи и калкулатори', '/dokumenti']]} />
+      <PageHead patch="limon" art="moneti" title="Колко струва наемът в твоя град" lead="За хазяи, които се чудят колко да поискат, и за наематели, които се чудят дали не е много." crumbs={[['Документи и бланки', '/dokumenti']]} />
       <section className="wrap calc">
         <div className="stack" style={{ '--g': '22px' } as CSSProperties}>
           <Field id="n-c" label="Град"><select id="n-c" className="in" value={city} onChange={(e) => setCity(e.target.value)}><CityOptions /></select></Field>
@@ -102,7 +102,7 @@ export function Rents() {
   const low = rows[rows.length - 1]!
   return (
     <>
-      <PageHead patch="roza" art="blok" title="Колко струва наемът по градове" lead={`Двустаен в София се търси на около ${eur(twoRoom('София')!)}, а във Велико Търново на около ${eur(twoRoom('Велико Търново')!)}. Ето всички градове, за които има достатъчно обяви.`} crumbs={[['Документи и калкулатори', '/dokumenti']]} />
+      <PageHead patch="roza" art="blok" title="Колко струва наемът по градове" lead={`Двустаен в София се търси на около ${eur(twoRoom('София')!)}, а във Велико Търново на около ${eur(twoRoom('Велико Търново')!)}. Ето всички градове, за които има достатъчно обяви.`} crumbs={[['Документи и бланки', '/dokumenti']]} />
       <section className="wrap band tight stack" style={{ '--g': '24px' } as CSSProperties}>
         <div className="tablewrap"><table className="rents"><caption className="vh">Обичайни наеми за апартаменти по градове</caption>
           <thead><tr><th scope="col">Град</th><th scope="col">На квадрат</th><th scope="col">Едностаен</th><th scope="col">Двустаен</th><th scope="col">Тристаен</th></tr></thead>

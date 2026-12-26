@@ -232,7 +232,7 @@ const PAPERS = [['/dogovor', 'dogovor', 'Договор за наем'], ['/doku
 function Papers() {
   return (
     <section className="band tight papersband"><div className="wrap papers-in">
-      <div className="stack" style={{ '--g': '16px' } as React.CSSProperties}><h2>Хартията е на нас</h2><p className="lead">Попълваш, печаташ, подписвате. Безплатно е и без регистрация, дори да си намерил квартирата другаде.</p><div className="row"><Link to="/dokumenti" className="link">Всички документи</Link></div></div>
+      <div className="stack" style={{ '--g': '16px' } as React.CSSProperties}><h2>Хартията е на нас</h2><p className="lead">Попълваш, сваляш в Word или PDF и подписвате. Безплатно е и без регистрация, дори да си намерил квартирата другаде.</p><div className="row"><Link to="/dokumenti" className="link">Всички документи</Link></div></div>
       <ul className="paperlist">{PAPERS.map(([to, art, t]) => <li key={to}><Link to={to}><Art name={art} /><b>{t}</b></Link></li>)}</ul>
     </div></section>
   )

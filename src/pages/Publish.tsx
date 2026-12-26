@@ -229,7 +229,7 @@ export function Publish() {
             {step < 5 ? <button type="button" className="btn lg grow" disabled={busy || up > 0} onClick={() => void go(fix ? 5 : step + 1)}>{fix || step === 4 ? 'Към прегледа' : 'Напред'}</button> : <button type="button" className="btn lg grow" disabled={busy} onClick={() => void publish()}>{theirs ? 'Запази промените' : <><Icon name="lamp" />Пусни обявата</>}</button>}
           </div>
         </div>
-        <aside className="previewcard" aria-label="Как изглежда"><ListingCard l={preview} /></aside>
+        <aside className="previewcard" aria-label="Как изглежда"><ListingCard l={preview} still /></aside>
       </div>
     </section>
   )
