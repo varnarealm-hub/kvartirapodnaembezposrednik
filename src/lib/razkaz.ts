@@ -36,7 +36,7 @@ export function tell(f: ListingFields): string {
     places.length ? `Има ${and(places)}` : '',
     f.perks.includes('metro') ? 'Метрото е наблизо' : '',
     f.perks.includes('stroller') ? 'Влиза се лесно и с детска количка' : '',
-    f.heating && HEAT[f.heating] ? `Топли се ${HEAT[f.heating]}` : '',
+    f.heating && HEAT[f.heating] && !(f.heating === 'ac' && f.perks.includes('ac')) ? `Топли се ${HEAT[f.heating]}` : '',
   ]
   return say.filter(Boolean).map((x) => `${x.trim()}.`).join(' ')
 }

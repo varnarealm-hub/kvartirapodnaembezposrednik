@@ -1,7 +1,7 @@
 import type { ListingFields } from '../api/types'
 import { CITIES, type City } from '../data/cities'
 import { KINDS, type Build, type Heating, type Kind, type Perk } from '../data/dict'
-import { MONTHS, eur, ymd } from './format'
+import { MONTHS, eur, freeFrom, ymd } from './format'
 
 /**
  * Готов текст от друг сайт, от съобщение или от изкуствен интелект: вадим каквото пише и нищо не си измисляме.
@@ -205,11 +205,14 @@ export function readAd(input: string, now = new Date(), prefer: City = CITIES[0]
 
 /** Разбраното с думи, за да го провери човекът с един поглед */
 export function heard(f: Partial<ListingFields>): string {
-  const x: (string | false | undefined)[] = [
+  const x: (string | false | null | undefined)[] = [
     f.kind && KINDS[f.kind].one.toLowerCase(), f.district ?? f.city, f.area !== undefined && `${f.area} м²`,
     f.floor !== undefined && f.floor !== null && `етаж ${f.floor}${f.floors ? ` от ${f.floors}` : ''}`,
     f.price !== undefined && `наем ${eur(f.price)}`, f.deposit !== undefined && (f.deposit ? `депозит ${eur(f.deposit)}` : 'без депозит'),
     f.furnished && { full: 'обзаведено', part: 'частично обзаведено', none: 'необзаведено' }[f.furnished],
+    f.heating && { tec: 'топли се от ТЕЦ', ac: 'топли се с климатик', electric: 'топли се на ток', gas: 'топли се на газ', wood: 'топли се с дърва или пелети', none: 'без отопление' }[f.heating],
+    f.free_from && freeFrom(f.free_from).replace('Свободна', 'свободно'),
+    f.registration !== undefined && (f.registration ? 'с адресна регистрация' : 'без адресна регистрация'),
   ]
   return x.filter(Boolean).join(', ')
 }

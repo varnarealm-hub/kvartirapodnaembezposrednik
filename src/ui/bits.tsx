@@ -34,11 +34,12 @@ export function Sheet({ title, onClose, children, wide, foot }: { title: string;
   )
 }
 
-export function Stepper({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string }) {
+/** zero: дума вместо нулата, когато нула значи „няма граница“ */
+export function Stepper({ value, min, max, onChange, label, zero }: { value: number; min: number; max: number; onChange: (v: number) => void; label: string; zero?: string }) {
   return (
     <div className="steps" role="group" aria-label={label}>
       <button type="button" aria-label="По-малко" disabled={value <= min} onClick={() => onChange(Math.max(min, value - 1))}>−</button>
-      <output className="num">{value}</output>
+      <output className={zero && !value ? 'word' : 'num'}>{zero && !value ? zero : value}</output>
       <button type="button" aria-label="Повече" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))}>+</button>
     </div>
   )

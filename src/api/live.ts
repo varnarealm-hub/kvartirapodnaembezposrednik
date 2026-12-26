@@ -250,8 +250,8 @@ export function createLive(url: string, key: string): Api {
     setPerson: (p_id, p_set) => rpc('admin_set_person', { p_id, p_set }),
     async dropPerson(p_id) { await rpc('admin_delete_person', { p_id }); await sweepFiles(p_id) },
     log: (p_what, p_before) => rpc<LogRow[]>('admin_log', { p_what, p_before: p_before ?? null }),
-    async decide(k, p_do = 'look', p_reason) {
-      const x = await rpc<Omit<Case, 'photos'> & { photos: string[] }>(k.includes('.') ? 'by_letter' : 'admin_case', { ...(k.includes('.') ? { p_key: k } : { p_listing: k }), p_do, ...(p_reason && { p_reason }) })
+    async decide(k, p_do = 'look', p_reason, letter) {
+      const x = await rpc<Omit<Case, 'photos'> & { photos: string[] }>(letter ? 'by_letter' : 'admin_case', { ...(letter ? { p_key: k } : { p_listing: k }), p_do, ...(p_reason && { p_reason }) })
       return { ...x, photos: (x.photos ?? []).map((path, pos) => ({ id: path, pos, path, url: photoUrl(path) })) }
     },
     undo: (p_id) => rpc('admin_undo', { p_id }),

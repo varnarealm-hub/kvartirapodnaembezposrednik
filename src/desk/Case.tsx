@@ -26,7 +26,7 @@ const QUICK: Block[] = ['broker', 'photos', 'fake', 'money', 'rented', 'other']
  */
 export function Case({ k, letter }: { k: string; letter?: boolean }) {
   const { me, oops, toast } = useApp()
-  const { data: x, error, reload, set } = useLoad(() => api.decide(k), [k])
+  const { data: x, error, reload, set } = useLoad(() => api.decide(k, 'look', undefined, letter), [k])
   const [why, setWhy] = useState<Block | null>(null)
   const [busy, setBusy] = useState(false)
   const [fine, setFine] = useState(false)
@@ -37,7 +37,7 @@ export function Case({ k, letter }: { k: string; letter?: boolean }) {
   if (!x) return <div className="wrap band"><Loading /></div>
   if (x.gone) return <section className="band"><div className="wrap stack decide"><h1 className="h2">Обявата вече я няма</h1><p className="lead">Собственикът я е изтрил. Няма какво да решаваш.</p></div></section>
   const lit = x.status === 'active' && x.review !== 'blocked'
-  const act = (what: 'stop' | 'ok', t: string) => { setBusy(true); api.decide(k, what, what === 'stop' ? BLOCKS[why ?? guess(x)] : undefined).then((n) => { set(n); setFine(what === 'ok'); toast(t) }, oops).finally(() => setBusy(false)) }
+  const act = (what: 'stop' | 'ok', t: string) => { setBusy(true); api.decide(k, what, what === 'stop' ? BLOCKS[why ?? guess(x)] : undefined, letter).then((n) => { set(n); setFine(what === 'ok'); toast(t) }, oops).finally(() => setBusy(false)) }
   const reasons = [...x.reports.map((r) => `Сигнал: ${REASONS[r.reason].toLowerCase()}.${r.note ? ` „${r.note}“` : ''}`), ...x.why.flatMap((w) => (w.what === 'stopped' ? [w.note ?? ''] : flagList(w.note).map((r) => `${r}.`)))].filter(Boolean)
   return (
     <section className="band"><div className="wrap decide stack" style={{ '--g': '24px' } as React.CSSProperties}>

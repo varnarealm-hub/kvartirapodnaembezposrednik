@@ -263,7 +263,7 @@ export interface Api {
   dropPerson(id: string): Promise<void>
   log(what: LogWhat, before?: number): Promise<LogRow[]>
   /** k е ключът от писмото или номерът на обявата, ако домоуправителят е влязъл */
-  decide(k: string, what?: 'look' | 'stop' | 'ok', reason?: string): Promise<Case>
+  decide(k: string, what?: 'look' | 'stop' | 'ok', reason?: string, letter?: boolean): Promise<Case>
   undo(id: number): Promise<void>
   rules(): Promise<Rules>
   saveRules(s: Partial<Omit<Rules, 'blocklist'>>): Promise<void>

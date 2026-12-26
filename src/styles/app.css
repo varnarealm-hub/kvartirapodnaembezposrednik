@@ -260,6 +260,7 @@
 .around .label { margin-bottom: 10px; }
 .switches { display: grid; }
 .switches > * + * { border-top: 1.5px solid var(--rule); }
+.switches > .switch { padding-block: 9px; line-height: 1.35; }
 .citymap { position: relative; border-radius: 6px; overflow: hidden; background: color-mix(in srgb, var(--p-shamfastak) 38%, var(--bg)); }
 .citymap svg { position: absolute; inset: 0; max-width: none; }
 .m-sea { fill: var(--p-nebe); }
@@ -436,6 +437,12 @@
 .hourgrid .hour { padding: 0; }
 .hourgrid .hour:not(.on) { background: var(--field); }
 .pub-nav { padding-top: 10px; }
+.lines > * + *, .lines + .switches { border-top: 1.5px solid var(--rule); }
+.lines button { width: 100%; display: grid; grid-template-columns: 24px 1fr 20px; gap: 12px; align-items: center; padding: 13px 0; text-align: left; line-height: 1.35; }
+.lines svg { width: 24px; height: 24px; }
+.lines svg:first-of-type { stroke-width: 3; }
+.lines svg:last-of-type { width: 20px; height: 20px; color: var(--ink2); }
+.lines button:hover svg:last-of-type { color: var(--ink); }
 .paste { --field: var(--bg); --g: 12px; }
 .decide > * { max-width: 720px; }
 .casepics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .casepics .pic { aspect-ratio: 4 / 3; }

@@ -5,7 +5,7 @@ import { errorText, type Listing, type ListingFields, type Photo, type PlaceInfo
 import { cityByName } from '../data/cities'
 import { CityOptions } from '../ui/CityOptions'
 import { BUILDS, ENERGY, FURNISHED, HEATING, flagsText, KINDS, KIND_KEYS, PERKS, PERK_KEYS, type Build, type Energy, type Heating } from '../data/dict'
-import { addDays, dayShort, eur, time, ymd } from '../lib/format'
+import { addDays, dayShort, eur, floorText, freeFrom, months, time, ymd } from '../lib/format'
 import { useApp, useLoad } from '../state'
 import { Field, Pic, Pick, PickMany, Stepper, Switch } from '../ui/bits'
 import { Ask, Fixes } from '../ui/Fixes'
@@ -45,6 +45,9 @@ export function Publish() {
   const [err, setErr] = useState('')
   const [done, setDone] = useState<PublishResult | null>(null)
   const [wrote, setWrote] = useState('')
+  // дошъл е от прегледа да смени едно нещо: оттам се връща с едно натискане
+  const [fix, setFix] = useState(false)
+  const [begun, setBegun] = useState(() => !!draft && !!(draft.f.district || draft.f.area || draft.f.price || draft.f.about || draft.place?.address))
   const top = useRef<HTMLDivElement>(null)
 
   const old = useLoad(async () => (editId ? ((await api.mine()).find((l) => l.id === editId) ?? (me?.admin ? await api.listing(editId) : null)) : null), [editId, me?.id])
@@ -89,8 +92,9 @@ export function Publish() {
       if (n >= 3 && !me) { wait.current = true; keep(); needMe('Обявата ти е запазена. За снимките ти трябва профил.', undefined, '/pusni'); return }
       if (n >= 3) { setBusy(true); try { await persist() } catch (e) { setErr(errorText(e)); oops(e); setBusy(false); return } setBusy(false) }
     }
-    setErr(''); setStep(n); top.current?.scrollIntoView({ block: 'start' })
+    setErr(''); setStep(n); if (n === 5) setFix(false); top.current?.scrollIntoView({ block: 'start' })
   }
+  const anew = () => { wait.current = false; setF(START); setPlace({ address: null, bell: null, note: null }); setId(undefined); setPhotos([]); setErr(''); setBegun(false) }
   const addFiles = async (files: FileList | File[]) => {
     const list = [...files].filter((x) => x.type.startsWith('image/')).slice(0, 14 - photos.length)
     if (!list.length) return
@@ -150,6 +154,7 @@ export function Publish() {
           <ol className="stepbar" aria-label="Стъпки">{STEPS.map((t, i) => <li key={t} className={i < step ? 'past' : i === step ? 'now' : ''}><button type="button" aria-current={i === step ? 'step' : undefined} onClick={() => void go(i)}><i className="num">{i + 1}</i><span>{t}</span></button></li>)}</ol>
 
           {step === 0 && <>
+            {begun && <p>Продължаваш започнатата си обява. <button type="button" className="link" onClick={anew}>Започни отначало</button></p>}
             {!editId && <Paste city={city} onPhotos={() => void go(3)} onRead={({ fields, address }) => { set({ ...fields, ...(fields.price !== undefined && { deposit: fields.deposit ?? fields.price }) }); if (address) setPlace((x) => ({ ...x, address: x.address || address })) }} />}
             <fieldset className="field"><legend className="label">Какво даваш</legend><Pick name="kind" label="Вид" options={KIND_KEYS.map((k) => [k, KINDS[k].one] as const)} value={f.kind} onChange={(kind) => set({ kind })} /></fieldset>
             <div className="cols2">
@@ -191,7 +196,7 @@ export function Publish() {
             <fieldset className="field"><legend className="label">Обзавеждане</legend><Pick name="furn" options={Object.entries(FURNISHED) as [ListingFields['furnished'], string][]} value={f.furnished} onChange={(furnished) => set({ furnished })} /></fieldset>
             <fieldset className="field"><legend className="label">Домашни любимци</legend><Pick name="pets" options={[['yes', 'Може'], ['ask', 'По уговорка'], ['no', 'Не може']]} value={f.pets} onChange={(pets) => set({ pets })} /></fieldset>
             <div className="switches"><Switch checked={f.registration} onChange={(registration) => set({ registration })}><b>Давам съгласие за адресна регистрация</b></Switch><Switch checked={f.students} onChange={(students) => set({ students })}><b>Подходяща е за студенти</b></Switch><Switch checked={f.smoking} onChange={(smoking) => set({ smoking })}><b>Може да се пуши вътре</b></Switch></div>
-            <div className="row between"><span className="label">Най-много хора</span><Stepper label="Най-много хора" min={1} max={12} value={f.max_people ?? 2} onChange={(max_people) => set({ max_people })} /></div>
+            <div className="row between"><span className="label">Най-много хора</span><Stepper label="Най-много хора" min={0} max={12} value={f.max_people ?? 0} zero="без значение" onChange={(n) => set({ max_people: n || null })} /></div>
             <Field id="p-title" label="Едно изречение за нея" hint={`${(f.title ?? '').length} от 70 знака`}><input id="p-title" className="in" maxLength={70} value={f.title ?? ''} onChange={(e) => set({ title: e.target.value || null })} placeholder="Пет минути пеша до Морската градина" /></Field>
             <Field id="p-about" label="Разкажи я, както би я разказал на приятел" hint="Телефонът и имейлът излизат от текста сами: хората ги виждат, след като им отвориш."><textarea id="p-about" className="in" maxLength={2000} rows={6} value={f.about ?? ''} onChange={(e) => set({ about: e.target.value || null })} placeholder="Живяхме тук шест години. Сутрин слънцето влиза в кухнята, а съседите са тихи…" /></Field>
             {(!f.about?.trim() || f.about === wrote) && <div className="row"><button type="button" className="btn quiet sm" onClick={() => { const about = tell(f); setWrote(about); set({ about }) }}><Icon name="pencil" />{wrote && f.about === wrote ? 'Напиши го пак' : 'Напиши го вместо мен'}</button><span className="hint">{wrote && f.about === wrote ? 'Добави и нещо, което знаеш само ти.' : 'От това, което вече попълни.'}</span></div>}
@@ -207,13 +212,21 @@ export function Publish() {
 
           {step === 5 && <>
             <p className="lead">{theirs ? 'Така ще изглежда, като я запазиш.' : 'Така ще я видят хората. Ако всичко е вярно, светвай прозореца.'}</p>
-            <ul className="ticks"><li><Icon name="check" />{KINDS[f.kind].one}, {f.district}, {f.city}, {f.area} м²</li><li><Icon name="check" />{eur(f.price)} на месец, депозит {f.deposit ? eur(f.deposit) : 'няма'}</li><li><Icon name={photos.length >= 3 ? 'check' : 'eye'} />{photos.length} снимки</li><li><Icon name={f.about ? 'check' : 'eye'} />{f.about ? 'Има описание' : 'Няма описание. С него звънят повече хора.'}</li></ul>
+            <div><ul className="lines">{([
+              [0, true, `${KINDS[f.kind].one}, ${f.district}, ${f.city}, ${f.area} м²${f.floor == null ? '' : `, ${floorText(f.floor, f.floors)!.toLowerCase()}`}`],
+              [1, true, `${eur(f.price)} на месец, депозит ${f.deposit ? eur(f.deposit) : 'няма'}`],
+              [2, true, `${freeFrom(f.free_from)}, най-малко за ${months(f.min_months)}`],
+              [2, true, `${FURNISHED[f.furnished]}, домашни любимци: ${{ yes: 'може', ask: 'по уговорка', no: 'не може' }[f.pets]}`],
+              [3, photos.length >= 3, `${photos.length} снимки`],
+              [2, !!f.about, f.about ? 'Има описание' : 'Няма описание. С него звънят повече хора.'],
+            ] as [number, boolean, string][]).map(([n, ok, t], i) => <li key={i}><button type="button" onClick={() => { setFix(true); void go(n) }}><Icon name={ok ? 'check' : 'eye'} /><span>{t}</span><Icon name="pencil" /><span className="vh">Промени</span></button></li>)}</ul>
+            <div className="switches"><Switch checked={f.registration} onChange={(registration) => set({ registration })}><b>Давам съгласие за адресна регистрация</b></Switch><Switch checked={f.students} onChange={(students) => set({ students })}><b>Подходяща е за студенти</b></Switch></div></div>
           </>}
 
           {err && <p className="err" role="alert">{err}</p>}
           <div className="row between pub-nav">
             {step > 0 ? <button type="button" className="btn quiet lg" onClick={() => void go(step - 1)}>Назад</button> : <button type="button" className="btn quiet lg" onClick={() => nav(-1)}>Откажи</button>}
-            {step < 5 ? <button type="button" className="btn lg grow" disabled={busy || up > 0} onClick={() => void go(step + 1)}>{step === 4 ? 'Към прегледа' : 'Напред'}</button> : <button type="button" className="btn lg grow" disabled={busy} onClick={() => void publish()}>{theirs ? 'Запази промените' : <><Icon name="lamp" />Пусни обявата</>}</button>}
+            {step < 5 ? <button type="button" className="btn lg grow" disabled={busy || up > 0} onClick={() => void go(fix ? 5 : step + 1)}>{fix || step === 4 ? 'Към прегледа' : 'Напред'}</button> : <button type="button" className="btn lg grow" disabled={busy} onClick={() => void publish()}>{theirs ? 'Запази промените' : <><Icon name="lamp" />Пусни обявата</>}</button>}
           </div>
         </div>
         <aside className="previewcard" aria-label="Как изглежда"><ListingCard l={preview} /></aside>

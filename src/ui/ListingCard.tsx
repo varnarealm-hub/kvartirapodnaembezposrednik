@@ -28,7 +28,7 @@ export function ListingCard({ l, q, eager }: { l: Listing; q?: Query; eager?: bo
             {l.owner.owner_checked_at && <span className="tag">Проверен собственик</span>}
           </span>
         </span>
-        <span className="card-top"><b className="x card-price num">{eur(l.price)}</b><span className="num">{num(l.area)} м²</span></span>
+        <span className="card-top"><b className="x card-price num">{l.price ? eur(l.price) : '\u00a0'}</b><span className="num">{num(l.area)} м²</span></span>
         <h3>{listingName(l)}</h3>
         <span className="card-more">
           {q?.city ? null : `${l.city}. `}

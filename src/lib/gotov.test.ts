@@ -89,6 +89,8 @@ describe('готов текст', () => {
   })
   it('казва какво е разбрал', () => {
     expect(heard(r('Двустаен в Чайка, 62 кв.м, ет. 3 от 8, обзаведен, 520 евро, депозит 1 наем')).replace(/\u00a0/g, ' ')).toBe('двустаен, Чайка, 62 м², етаж 3 от 8, наем 520 €, депозит 520 €, обзаведено')
+    // каквото сме се досетили, също се казва: „Вярно е“ важи и за него
+    expect(heard(r('Двустаен в Чайка, 62 кв.м, с климатик, без адресна регистрация, 520 евро')).replace(/\u00a0/g, ' ')).toBe('двустаен, Чайка, 62 м², наем 520 €, топли се с климатик, без адресна регистрация')
   })
   it('стая в апартамент е стая', () => {
     expect(r('Самостоятелна стая в тристаен апартамент, Студентски град, София. 230 € с включени сметки.')).toMatchObject({ kind: 'room', city: 'София', district: 'Студентски град', price: 230 })
@@ -98,7 +100,7 @@ describe('готов текст', () => {
 describe('напиши го вместо мен', () => {
   const base: ListingFields = { kind: 'two', city: 'Варна', district: 'Чайка', title: null, about: null, area: 62, floor: 3, floors: 8, build: 'brick', price: 520, deposit: 520, fee: 0, bills_summer: null, bills_winter: null, heating: 'ac', furnished: 'full', perks: ['terrace', 'elevator', 'washer', 'ac', 'south', 'quiet'], pets: 'ask', smoking: false, students: true, registration: true, max_people: null, min_months: 12, free_from: '2026-12-26' }
   it('казва само каквото е попълнено', () => {
-    expect(tell(base)).toBe('Двустаен апартамент в Чайка, 62 м², на третия етаж от 8. Дава се обзаведен, с климатик, пералня и тераса. Гледа на юг, а улицата е тиха. Сградата е тухлена и има асансьор. Топли се с климатик.')
+    expect(tell(base)).toBe('Двустаен апартамент в Чайка, 62 м², на третия етаж от 8. Дава се обзаведен, с климатик, пералня и тераса. Гледа на юг, а улицата е тиха. Сградата е тухлена и има асансьор.')
     expect(tell({ ...base, kind: 'house', district: 'Виница', build: 'house', floor: null, floors: 2, area: 120, furnished: 'none', perks: ['garage', 'storage'], heating: 'wood' })).toBe('Къща във Виница, 120 м². Дава се без мебели. Има гараж и мазе. Топли се с дърва или пелети.')
     expect(tell({ ...base, kind: 'room', district: 'Център', area: 18, floor: 14, floors: 16, build: null, perks: [], heating: null, furnished: 'part' })).toBe('Стая в центъра, 18 м², на 14-ия етаж от 16. Дава се частично обзаведена.')
   })
