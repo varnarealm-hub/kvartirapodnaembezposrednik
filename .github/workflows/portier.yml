@@ -1,0 +1,43 @@
+name: Портиер
+
+# На всеки три часа отваря истинския сайт с браузър и гледа дали страниците се виждат цели.
+# Ако нещо се е счупило, пише на домоуправителя: веднъж, когато се случи, и всяка сутрин, докато не се оправи.
+on:
+  schedule:
+    - cron: '41 1,4,7,10,13,16,19,22 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [scripts/portier.mjs, .github/workflows/portier.yml]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: portier
+
+jobs:
+  obikolka:
+    name: Обиколка
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Кога да пише
+        id: pishi
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          predi=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow portier.yml --event schedule --status completed --limit 1 --json conclusion --jq '.[0].conclusion // "success"')
+          if [ "$predi" = success ] || [ "$(date -u +%H)" = 04 ]; then echo "da=1" >> "$GITHUB_OUTPUT"; fi
+      - run: npm i --prefix "$RUNNER_TEMP/n" --no-audit --no-fund playwright-core@1
+      - run: node scripts/portier.mjs
+        env:
+          PLAYWRIGHT: ${{ runner.temp }}/n/node_modules/playwright-core/index.mjs
+          PISMO: ${{ steps.pishi.outputs.da }}
+          # след промяна само показва какво вижда, без да вдига шум
+          TIHO: ${{ github.event_name == 'push' && '1' || '' }}
