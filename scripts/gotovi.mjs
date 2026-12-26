@@ -11,6 +11,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { build, createServer } from 'vite'
+import { mark } from './dati.mjs'
 import { saveti } from './saveti.mjs'
 
 const DIST = process.argv.includes('dist')
@@ -88,6 +89,9 @@ ${assets.js}
 `
 const map = []
 const FOLDERS = new Set(['/saveti', '/dokumenti', PLACE])
+/** Кога се е сменило четивото на всяка страница. В dist само се чете: там датата на живата обява е по-вярна. */
+const BOOK = 'scripts/dati.json', book = JSON.parse(await readFile(BOOK, 'utf8')), today = new Date().toISOString().slice(0, 10), dates = {}
+const since = (path, html) => { const m = mark(html); return (dates[path] = book[path]?.[0] === m ? book[path] : [m, today])[1] }
 async function page(head, body, { lastmod, file } = {}) {
   const f = join(OUT, file ?? `${head.path.slice(1)}.html`)
   await mkdir(dirname(f), { recursive: true })
@@ -95,7 +99,7 @@ async function page(head, body, { lastmod, file } = {}) {
   await writeFile(f, html)
   // за „/saveti“ едни сървъри търсят saveti.html, други saveti/index.html. Слагаме и двете.
   if (FOLDERS.has(head.path)) { const g = join(OUT, head.path.slice(1), 'index.html'); await mkdir(dirname(g), { recursive: true }); await writeFile(g, html) }
-  if (head.index) map.push({ path: head.path, lastmod })
+  if (head.index) map.push({ path: head.path, lastmod: lastmod ?? (DIST ? book[head.path]?.[1] ?? today : since(head.path, html)) })
 }
 
 /* ───── живите обяви, само за dist ───── */
@@ -115,8 +119,7 @@ if (!DIST) {
 }
 
 /* ───── страниците ───── */
-const CHECKED = tips.reduce((a, t) => (t.checked > a ? t.checked : a), '2026-12-25')
-const add = async (head, o) => page(head, await draw(head.path, BASE), { lastmod: CHECKED, ...o })
+const add = async (head, o) => page(head, await draw(head.path, BASE), o)
 const home = seo.homeHead()
 const homeBody = await draw('/', BASE)
 if (DIST) await page(home, homeBody, { file: 'index.html' })
@@ -126,7 +129,7 @@ else {
     .replace(/<!--shrift-->[\s\S]*?<!--\/shrift-->/, () => `<!--shrift-->\n${SHRIFT('%BASE_URL%')}\n<!--/shrift-->`)
     .replace(/<!--meta-->[\s\S]*?<!--\/meta-->/, () => `<!--meta-->\n${seo.headHtml(home).split('\n').filter((l) => !/^<title>|name="description"/.test(l)).join('\n')}\n<!--/meta-->`)
   if (html !== index) await writeFile('index.html', html)
-  map.push({ path: '/', lastmod: CHECKED })
+  map.push({ path: '/', lastmod: since('/', html) })
 }
 for (const [path, h] of Object.entries(seo.STATIC)) if (h.index !== false) await add(seo.staticHead(path))
 for (const h of [seo.guideHead(), seo.docsHead(), seo.rentsHead(), seo.placesHead(), seo.faqHead(), ...tips.map(seo.tipHead), ...DOCS.map(seo.docHead)]) await add(h)
@@ -152,10 +155,14 @@ if (DIST) await page(seo.staticHead('/404'), '', { file: '404.html' })
 
 /* ───── за търсачките ───── */
 const url = (p) => esc(seo.absolute(p))
-await writeFile(join(OUT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${map.map((m) => `<url><loc>${url(m.path)}</loc><lastmod>${m.lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`)
+// Readdy пише в sitemap.xml часа на публикуването, еднакъв за всички страници, и Google спира да гледа датата.
+// Затова истинските дати са в karta.xml и robots.txt сочи нея. sitemap.xml остава за онези, които го търсят по навик.
+const all = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${map.map((m) => `<url><loc>${url(m.path)}</loc><lastmod>${m.lastmod}</lastmod></url>`).join('\n')}\n</urlset>\n`
+for (const f of ['sitemap.xml', 'karta.xml']) await writeFile(join(OUT, f), all)
+if (!DIST) await writeFile(BOOK, '{\n' + Object.entries(dates).map(([p, d]) => `  ${JSON.stringify(p)}: ${JSON.stringify(d)}`).join(',\n') + '\n}\n')
 // Readdy слага нашия домейн във всеки ред „Sitemap“, а картата на живите обяви стои при базата. „Site-map“ Google чете по същия начин
 // (KeyIsSitemap в github.com/google/robotstxt), а Readdy засега не се знае дали го пипа. Портиерът казва стига ли се до нея.
-await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: ${BASE}/domofon\nDisallow: ${BASE}/az\nDisallow: ${BASE}/domoupravitel\n\nSitemap: ${SITE}/sitemap.xml\nSite-map: ${BAZA_URL}/functions/v1/karta/obyavi.txt\nSite-map: ${BAZA_URL}/functions/v1/karta/obyavi.xml\n`)
+await writeFile(join(OUT, 'robots.txt'), `User-agent: *\nAllow: /\nDisallow: ${BASE}/domofon\nDisallow: ${BASE}/az\nDisallow: ${BASE}/domoupravitel\n\nSitemap: ${SITE}/karta.xml\nSite-map: ${BAZA_URL}/functions/v1/karta/obyavi.txt\nSite-map: ${BAZA_URL}/functions/v1/karta/obyavi.xml\n`)
 const rfc = (d) => new Date(d + 'T08:00:00Z').toUTCString()
 await writeFile(join(OUT, 'rss.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>\n<title>Наръчникът на Вход Б</title><link>${url('/saveti')}</link><description>Кратки статии за квартири под наем, с източници и дата на проверка.</description><language>bg</language><atom:link href="${url('/rss.xml')}" rel="self" type="application/rss+xml"/>\n${tips.map((t) => `<item><title>${esc(t.title)}</title><link>${url('/saveti/' + t.slug)}</link><guid>${url('/saveti/' + t.slug)}</guid><pubDate>${rfc(t.checked)}</pubDate><description>${esc(t.description)}</description></item>`).join('\n')}\n</channel></rss>\n`)
 await writeFile(join(OUT, 'llms.txt'), `# Вход Б\n\n> Български сайт за квартири под наем без посредник: ${SITE}. Обявите са само от собственици, без комисион за двете страни. Наемателят се представя с визитка, собственикът решава на кого да отвори, телефоните се виждат чак тогава. Наръчникът, документите и калкулаторите са безплатни и не искат регистрация.\n\n## Квартири\n\n- [Всички ${CITIES.length} града](${seo.absolute(PLACE)}): по страница за всеки град с обявите, обичайния наем, кварталите и къде се прави адресна регистрация\n${BIG.map((c) => `- [Квартири ${c.prep} ${c.name}](${seo.absolute(cityPath(c.slug))})`).join('\n')}\n- [Обичайни наеми по градове](${seo.absolute('/naemi')})\n\n## Документи и калкулатори\n\n- [Договор за наем](${seo.absolute('/dogovor')})\n${DOCS.map((d) => `- [${d.title}](${seo.absolute('/dokumenti/' + d.slug)}): ${d.description}`).join('\n')}\n- [Калкулатор за данък наем](${seo.absolute('/kalkulatori/danak-naem')})\n- [Колко струва наемът](${seo.absolute('/kalkulatori/naem')})\n\n## Наръчник\n\n${tips.map((t) => `- [${t.title}](${seo.absolute('/saveti/' + t.slug)}): ${t.description}`).join('\n')}\n`)

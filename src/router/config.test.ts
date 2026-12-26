@@ -11,7 +11,7 @@ import { listingUrl, queryPath } from '../lib/slug'
 const source = readFileSync('src/router/config.tsx', 'utf8')
 const paths = [...source.matchAll(/path: '([^']+)'/g)].map((m) => m[1]!).filter((p) => p !== '*')
 const known = (u: string) => paths.some((p) => new RegExp(`^${p.replace(/:[a-zA-Z]+/g, '[^/]+')}$`).test(u))
-const map = [...readFileSync('public/sitemap.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!)
+const map = [...readFileSync('public/karta.xml', 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]!)
 const pages = map.map((u) => u.slice(SITE_URL.length) || '/')
 const html = (p: string) => readFileSync(p === '/' ? 'index.html' : `public${p}.html`, 'utf8')
 
@@ -71,7 +71,9 @@ describe('готовите страници', () => {
     expect(pages.filter((p) => !known(p))).toEqual([])
     for (const u of [...CITIES.map((c) => queryPath({ city: c.name })), ...TIPS.map((t) => `/saveti/${t.slug}`), ...DOCS.map((d) => `/dokumenti/${d.slug}`)]) expect(pages, u).toContain(u)
     expect(new Set(pages).size).toBe(pages.length)
-    expect(readFileSync('public/robots.txt', 'utf8')).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`)
+    expect(readFileSync('public/robots.txt', 'utf8')).toContain(`Sitemap: ${SITE_URL}/karta.xml`)
+    // Readdy презаписва датите в sitemap.xml, затова адресите трябва да са същите, а на датите вярваме само в karta.xml
+    expect(readFileSync('public/sitemap.xml', 'utf8')).toBe(readFileSync('public/karta.xml', 'utf8'))
   })
   it('всяка е налице, с едно главно заглавие, свое описание и своя картинка', () => {
     const titles = new Map<string, string>(); const texts = new Map<string, string>()
