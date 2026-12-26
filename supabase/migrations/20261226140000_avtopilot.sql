@@ -7,10 +7,13 @@ create table if not exists private.rules (
   auto boolean not null default true,
   open_publish boolean not null default true,
   open_ring boolean not null default true,
+  -- в началото сме широко скроени: съмнителната обява свети, а домоуправителят получава писмо. С ask първо питаме собственика.
+  ask boolean not null default false,
+  alert boolean not null default true,
   max_live smallint not null default 3 check (max_live between 1 and 100),
   max_year smallint not null default 5 check (max_year between 1 and 500),
-  top_live smallint not null default 10 check (top_live between 1 and 1000),
-  top_year smallint not null default 15 check (top_year between 1 and 5000),
+  top_live smallint not null default 30 check (top_live between 1 and 1000),
+  top_year smallint not null default 60 check (top_year between 1 and 5000),
   stop_reports smallint not null default 3 check (stop_reports between 1 and 100),
   stop_votes smallint not null default 2 check (stop_votes between 1 and 100),
   cheap numeric(3,2) not null default 0.40 check (cheap between 0 and 0.9),
@@ -280,7 +283,8 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- ───────────────────────── бабите съдят ─────────────────────────
--- съмнителното: един въпрос „Жилището твое ли е?“ и едно натискане
+-- Съмнителното. Само по себе си не доказва нищо: обявата свети, а домоуправителят получава писмо (private.doubt).
+-- Включи ли „Първо питай“, собственикът отговаря веднъж „Жилището твое ли е?“ и пак свети.
 create or replace function private.asks(f text[]) returns text[]
 language sql immutable set search_path = '' as $$ select coalesce(array_agg(x), '{}') from unnest(f) x where x in ('broker_words', 'agency_name', 'agency_mail', 'many_flats') $$;
 
@@ -365,16 +369,24 @@ end $$;
 create or replace function private.inspect(p_listing uuid) returns text[]
 language sql stable security definer set search_path = '' as $$ select coalesce(array_agg(k), '{}') from jsonb_object_keys(private.judge(p_listing)) k $$;
 
--- сигурното: собственикът го поправя и обявата светва
+create or replace function private.ask_first() returns boolean
+language sql stable security definer set search_path = '' as $$ select coalesce((select r.ask from private.rules r limit 1), false) $$;
+
+-- Сигурното: собственикът го поправя и обявата светва. Повторена снимка сама по себе си носи само предупреждение,
+-- но заедно с необичайно ниска цена е почеркът на измамата и не минава.
 create or replace function private.stops(f text[]) returns text[]
-language sql immutable set search_path = '' as $$ select coalesce(array_agg(x), '{}') from unnest(f) x where x not in ('too_cheap', 'same_address', 'copy_text', 'reported') and not x = any (private.asks(array[x])) $$;
+language sql stable security definer set search_path = '' as $$
+  select coalesce(array_agg(x), '{}') from unnest(f) x
+  where x not in ('too_cheap', 'same_address', 'copy_text', 'reported') and not x = any (private.asks(array[x]))
+    and (x <> 'photo_twin' or 'too_cheap' = any (f) or private.ask_first())
+$$;
 
 -- човекът е погледнал и е казал „наред е“. Предупрежденията за цена и адрес остават, защото пазят наемателя.
 create or replace function private.clear_flags(p_listing uuid) returns void
 language sql security definer set search_path = '' as $$
   insert into private.cleared (listing_id, flag)
   select p_listing, k from unnest(private.inspect(p_listing)) k
-  where k = any (private.stops(array[k]) || private.asks(array[k])) or k = 'reported' or not (select auto from private.rules limit 1)
+  where k not in ('too_cheap', 'same_address', 'copy_text') or not (select auto from private.rules limit 1)
   on conflict (listing_id, flag) do update set by_owner = false, at = now()
 $$;
 
@@ -385,6 +397,37 @@ language sql security definer set search_path = '' as $$
   -- десет натискания на „Публикувай“ с една и съща грешка са един ред в дневника
   where p_what not in ('refused', 'ring_refused') or not exists (select 1 from private.log g where g.undone_at is null and g.what = p_what and g.user_id is not distinct from p_user and g.listing_id is not distinct from p_listing and g.note is not distinct from left(p_note, 600) and g.auto = p_auto and g.at > now() - interval '1 hour')
 $$;
+
+-- ───────────────────────── съмнението: обявата свети, а домоуправителят получава писмо ─────────────────────────
+create or replace function private.alert(p_kind text, p_listing uuid, p_body text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.notices (user_id, kind, listing_id, body)
+  select a.user_id, p_kind, p_listing, left(p_body, 300) from public.admins a where (select r.alert from private.rules r limit 1)
+$$;
+
+-- p_why: каквото е намерила проверката. Една и съща причина за една и съща обява идва само веднъж,
+-- а името, имейлът и броят обяви са за човека и не се повтарят за всяка негова обява.
+create or replace function private.doubt(p_listing uuid, p_why jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare l public.listings; j jsonb; v_note text; g private.log;
+begin
+  select * into l from public.listings where id = p_listing;
+  if not found or exists (select 1 from public.admins a where a.user_id = l.owner_id) then return; end if;
+  j := p_why;
+  -- първо е поискал комисион или пари преди оглед, а после е махнал думата
+  select * into g from private.log x where x.listing_id = p_listing and x.auto and x.undone_at is null and x.what in ('refused', 'paused') and x.note ~ '(fee|scam)_words' order by x.id desc limit 1;
+  if found then j := j || jsonb_build_object('before', coalesce(substring(g.note from '(?:fee|scam)_words: ([^,]+)'), '')); end if;
+  select string_agg(e.key || case when e.value <> '' then ': ' || e.value else '' end, ', ' order by e.key = 'too_cheap', e.key) into v_note from jsonb_each_text(j) e
+  where e.key in ('broker_words', 'agency_name', 'agency_mail', 'many_flats', 'photo_twin', 'copy_text', 'same_address', 'too_cheap', 'before', 'met_broker')
+    and not exists (select 1 from private.log x where x.what = 'doubt' and x.note ~ ('(^|, )' || e.key || '(:|,|$)')
+      and (x.listing_id = p_listing or (e.key in ('agency_name', 'agency_mail', 'many_flats') and x.user_id = l.owner_id and x.at > now() - interval '30 days')))
+    -- казал ли е домоуправителят „наред е“ за този човек, не го питаме пак
+    and not exists (select 1 from private.cleared c join public.listings o on o.id = c.listing_id where c.flag = e.key and not c.by_owner
+      and (c.listing_id = p_listing or (e.key in ('agency_name', 'agency_mail', 'many_flats') and o.owner_id = l.owner_id)));
+  if v_note is null then return; end if;
+  perform private.write_log('doubt', l.owner_id, p_listing, v_note);
+  perform private.alert('doubt', p_listing, v_note);
+end $$;
 
 -- ───────────────────────── пускане: веднага, или веднага с какво да се поправи ─────────────────────────
 drop function if exists public.publish_listing(uuid);
@@ -416,12 +459,15 @@ begin
     return jsonb_build_object('status', 'draft', 'review', 'fix', 'flags', to_jsonb(s), 'why', j, 'code', l.code, 'cleaned', v_clean);
   end if;
   if r.auto and cardinality(q) > 0 then
-    if not p_mine then
+    if r.ask and not p_mine then
       update public.listings set flags = q where id = p_id and status <> 'active';
       return jsonb_build_object('status', l.status, 'review', 'ask', 'flags', to_jsonb(q), 'why', j, 'code', l.code, 'cleaned', v_clean);
     end if;
-    insert into private.cleared (listing_id, flag, by_owner) select p_id, k, true from unnest(q) k on conflict do nothing;
-    perform private.write_log('sworn', v_me, p_id, (select string_agg(e.key || case when e.value <> '' then ': ' || e.value else '' end, ', ') from jsonb_each_text(j) e where e.key = any (q)));
+    if p_mine then
+      insert into private.cleared (listing_id, flag, by_owner) select p_id, k, true from unnest(q) k on conflict do nothing;
+      perform private.write_log('sworn', v_me, p_id, (select string_agg(e.key || case when e.value <> '' then ': ' || e.value else '' end, ', ') from jsonb_each_text(j) e where e.key = any (q)));
+    end if;
+    -- в самата обява не пишем, че ни съмнява: това го вижда само домоуправителят
     select coalesce(array_agg(k), '{}') into f from unnest(f) k where not k = any (q);
   end if;
   v_review := case when not r.auto and cardinality(f) > 0 then 'hold' else 'ok' end;
@@ -432,6 +478,7 @@ begin
     update public.listings o set flags = array_append(o.flags, 'same_address') from public.listing_places a
     where a.listing_id = o.id and private.addr_key(a.address) = v_addr and o.city = l.city and o.id <> p_id and o.status = 'active' and o.review = 'ok' and not ('same_address' = any (o.flags));
   end if;
+  if r.auto then perform private.doubt(p_id, j); end if;
   return jsonb_build_object('status', 'active', 'review', v_review, 'flags', to_jsonb(f), 'why', j, 'code', l.code, 'cleaned', v_clean);
 end $$;
 
@@ -459,7 +506,7 @@ begin
     end if;
     select * into r from private.rules limit 1;
     if new.review = 'ok' and v_text then
-      -- сигурното гаси веднага. За съмнителната дума питаме, а който не отговори, ще го намери обиколката.
+      -- сигурното гаси веднага. Съмнителната дума я намира обиколката.
       f := case when private.scam_bit(new.title) is not null or private.scam_bit(new.about) is not null then 'scam_words'
                 when private.fee_bit(new.title) is not null or private.fee_bit(new.about) is not null then 'fee_words'
                 when private.bad_word(concat_ws(' ', new.title, new.about)) is not null then 'bad_word'
@@ -484,11 +531,16 @@ end $$;
 
 create or replace function private.on_photo() returns trigger
 language plpgsql security definer set search_path = '' as $$
-declare v_owner uuid;
+declare v_owner uuid; j jsonb;
 begin
   select l.owner_id into v_owner from public.listings l where l.id = new.listing_id and l.status = 'active' and l.review = 'ok';
-  if v_owner is null or not (private.judge(new.listing_id) ? 'photo_twin') then return null; end if;
-  if (select auto from private.rules limit 1) then
+  if v_owner is null then return null; end if;
+  j := private.judge(new.listing_id);
+  if not j ? 'photo_twin' then return null; end if;
+  if (select auto from private.rules limit 1) and not 'photo_twin' = any (private.stops(array(select jsonb_object_keys(j)))) then
+    update public.listings set flags = array(select distinct unnest(flags || 'photo_twin'::text)) where id = new.listing_id;
+    perform private.doubt(new.listing_id, j);
+  elsif (select auto from private.rules limit 1) then
     update public.listings set status = 'paused', flags = array['photo_twin'] where id = new.listing_id;
     perform private.notify(v_owner, 'held', new.listing_id, null, 'photo_twin');
     perform private.write_log('paused', v_owner, new.listing_id, 'photo_twin');
@@ -508,6 +560,7 @@ begin
   update public.listings set review = 'blocked', review_note = left(p_reason, 600) where owner_id = p_user and status in ('active', 'paused') and review <> 'blocked';
   perform private.write_log('banned', p_user, null, p_reason);
   perform private.notify(p_user, 'banned', null, null, p_reason);
+  perform private.alert('doubt_man', null, (select p.id || ';' || p.name || ';banned: ' || p_reason from public.profiles p where p.id = p_user));
 end $$;
 
 create or replace function private.auto_stop(p_listing uuid, p_code text, p_reason text) returns void
@@ -519,6 +572,9 @@ begin
   for r in update public.reports set status = 'done' where listing_id = p_listing and status = 'new' returning reporter_id loop perform private.notify(r.reporter_id, 'report_yes', p_listing); end loop;
   insert into private.log (what, user_id, listing_id, code, note) values ('stopped', v_owner, p_listing, p_code, left(p_reason, 600));
   perform private.notify(v_owner, 'review_no', p_listing, null, p_reason);
+  -- домоуправителят научава, че е спряна, а не и че е съмнителна
+  delete from public.notices n using public.admins a where n.user_id = a.user_id and n.listing_id = p_listing and n.kind in ('doubt', 'report') and n.mailed_at is null;
+  perform private.alert('auto_stop', p_listing, p_reason);
   -- изтрита и пусната наново обява не помага: втората спряна спира и профила
   if (select count(*) from private.log g where g.user_id = any (private.same_people(v_owner)) and g.what = 'stopped' and g.auto and g.undone_at is null and g.at > now() - interval '1 year') >= 2 then
     perform private.auto_ban(v_owner, 'Две твои обяви са спрени заради сигнали от различни хора.');
@@ -611,6 +667,12 @@ begin
   end if;
   insert into public.votes (ring_id, voter_id, about_id, says) values (p_ring, v_me, v_about, p_says)
   on conflict (ring_id, voter_id) do update set says = excluded.says, created_at = now();
+  if p_says = 'broker' and v_me = r.tenant_id then
+    perform private.doubt(r.listing_id, '{"met_broker": ""}');
+  elsif p_says = 'broker' and not exists (select 1 from private.log g where g.what = 'doubt' and g.user_id = v_about and g.note = 'rang_broker' and g.at > now() - interval '30 days') then
+    perform private.write_log('doubt', v_about, r.listing_id, 'rang_broker');
+    perform private.alert('doubt_man', null, (select p.id || ';' || p.name || ';rang_broker' from public.profiles p where p.id = v_about));
+  end if;
   update public.notices set read_at = now() where user_id = v_me and ring_id = p_ring and kind = 'how_was' and read_at is null;
   if v_me = r.owner_id then
     -- на брокер не се отваря: звънецът му се прибира веднага
@@ -728,7 +790,7 @@ language sql stable set search_path = '' as $$ select extract(hour from now() at
 
 create or replace function private.patrol() returns void
 language plpgsql security definer set search_path = '' as $$
-declare r record; j jsonb; f text[]; s text[];
+declare r record; j jsonb; f text[]; s text[]; v_ask boolean := private.ask_first();
 begin
   -- след огледа питаме кой го е посрещнал. Писмото идва през деня: след вечерен оглед, чак на сутринта.
   insert into public.notices (user_id, kind, listing_id, ring_id)
@@ -743,21 +805,26 @@ begin
   for r in select l.id, l.owner_id, l.flags from public.listings l where l.status = 'active' and l.review = 'ok' loop
     j := private.judge(r.id, false);
     select coalesce(array_agg(k order by k), '{}') into f from jsonb_object_keys(j) k;
-    s := private.stops(f) || private.asks(f);
+    s := private.stops(f) || case when v_ask then private.asks(f) else '{}' end;
     if cardinality(s) > 0 then
       update public.listings set status = 'paused', flags = s where id = r.id;
       perform private.notify(r.owner_id, 'held', r.id, null, array_to_string(s, ','));
       perform private.write_log('paused', r.owner_id, r.id, array_to_string(s, ', '));
-    elsif f <> (select coalesce(array_agg(k order by k), '{}') from unnest(r.flags) k) then
-      update public.listings set flags = f where id = r.id;
+    else
+      -- снимките не ги сравняваме всеки час, затова предупреждението за тях остава, докато домоуправителят не каже друго
+      select coalesce(array_agg(distinct k order by k), '{}') into s from (
+        select k from unnest(f) k where not k = any (private.asks(array[k]))
+        union all select 'photo_twin' where 'photo_twin' = any (r.flags) and not exists (select 1 from private.cleared c where c.listing_id = r.id and c.flag = 'photo_twin' and not c.by_owner)) x;
+      if s <> (select coalesce(array_agg(k order by k), '{}') from unnest(r.flags) k) then update public.listings set flags = s where id = r.id; end if;
+      perform private.doubt(r.id, j);
     end if;
   end loop;
 end $$;
 select cron.schedule('vhod-b-obikolka', '37 * * * *', 'select private.patrol()');
 
 -- ───────────────────────── писмата до домоуправителя ─────────────────────────
--- Веднага стигат само тези, за които законът дава срок (незаконно съдържание и лични данни), и вестта от Портиера, че сайтът е счупен.
--- Останалото стои в пулта и в седмичния отчет.
+-- Веднага стигат съмненията за злоупотреба, писмата, за които законът дава срок (незаконно съдържание и лични данни),
+-- и вестта от Портиера, че сайтът е счупен. Останалото стои в пулта и в седмичния отчет.
 create or replace function private.on_admin_work() returns trigger
 language plpgsql security definer set search_path = '' as $$
 declare v_now boolean := (select mail = 'now' from private.rules limit 1);
@@ -766,9 +833,10 @@ begin
     -- Портиерът пише всяка сутрин, докато нещо е счупено: в кутията стои само последното му писмо
     if new.email = 'domofon@kvartiribezposrednik.com' then update public.letters set done_at = now() where email = new.email and topic = new.topic and done_at is null and id <> new.id; end if;
     if v_now or new.topic in ('illegal', 'data') or new.email = 'domofon@kvartiribezposrednik.com' then perform private.tell_admins('letter', null, coalesce(new.name || ': ', '') || new.body); end if;
-  elsif not v_now then return null;
-  elsif tg_table_name = 'proofs' then perform private.tell_admins('proof', new.listing_id, null);
-  elsif tg_table_name = 'reports' then perform private.tell_admins('report', new.listing_id, new.note);
+  elsif tg_table_name = 'reports' then
+    -- „вече е отдадена“ и „цената е друга“ не са злоупотреба, те се броят сами
+    if v_now or (new.reason not in ('rented', 'price') and (select r.alert from private.rules r limit 1)) then perform private.tell_admins('report', new.listing_id, new.reason || coalesce(': ' || new.note, '')); end if;
+  elsif v_now and tg_table_name = 'proofs' then perform private.tell_admins('proof', new.listing_id, null);
   end if;
   return null;
 end $$;
@@ -820,12 +888,18 @@ language sql stable security definer set search_path = '' as $$
     -- докато човекът поправя обявата си, не го гоним с писмо. Поправил ли я е, писмото отпада.
     and (n.kind <> 'held' or exists (select 1 from public.listings l where l.id = n.listing_id and l.flags <> '{}' and (l.status in ('paused', 'draft') or l.review = 'hold')))
     -- решенията за твоя обява или профил стигат винаги, останалото може да се спре
-    and (n.kind in ('held', 'review_no', 'removed', 'banned', 'unbanned', 'digest') or not exists (select 1 from public.quiet q where q.user_id = n.user_id and q.what in ('all', n.kind)))
+    and (n.kind in ('held', 'review_no', 'removed', 'banned', 'unbanned', 'digest', 'doubt', 'doubt_man', 'auto_stop', 'report', 'letter', 'proof', 'hold') or not exists (select 1 from public.quiet q where q.user_id = n.user_id and q.what in ('all', n.kind)))
     -- думите, с които са ти отворили, пътуват в самото „Отвориха ти“
     and not (n.kind = 'message' and exists (select 1 from public.notices o where o.ring_id = n.ring_id and o.user_id = n.user_id and o.kind = 'opened' and o.created_at = n.created_at))
     -- нова квартира: първата веднага, следващите най-много веднъж на час, всички в едно писмо
     and not (n.kind = 'match' and exists (select 1 from public.notices m where m.user_id = n.user_id and m.kind = 'match' and m.mailed_at > now() - interval '1 hour'))
 $$;
+
+-- Ключът от писмото: един домоуправител, една обява, трийсет дни. Отваря само решението за нея, без вход в пулта.
+create or replace function private.desk_sign(p text) returns text
+language sql stable security definer set search_path = '' as $$ select p || '.' || left(encode(sha256(convert_to('desk.' || p || '.' || k.key, 'UTF8')), 'hex'), 40) from private.mail_key k limit 1 $$;
+create or replace function private.desk_token(p_admin uuid, p_listing uuid) returns text
+language sql stable security definer set search_path = '' as $$ select private.desk_sign(p_admin || '.' || p_listing || '.' || to_char(now() + interval '30 days', 'YYYYMMDD')) $$;
 
 create or replace function public.mail_batch(p_key text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -842,19 +916,20 @@ begin
   with due as (
     select n.id from public.notices n
     where n.mailed_at is null and n.read_at is null and n.created_at > now() - interval '12 hours' and private.mail_due(n)
-    -- звънецът е пред новите квартири, ако местата не стигат
-    order by n.kind = 'match', n.id limit private.mail_room() for update of n skip locked
+    -- звънецът е пред новите квартири и пред съмненията, ако местата не стигат
+    order by n.kind in ('match', 'doubt', 'report'), n.id limit private.mail_room() for update of n skip locked
   ), taken as (
     update public.notices n set mailed_at = now(), mail_tries = n.mail_tries + 1 from due where n.id = due.id
     returning n.id, n.user_id, n.kind, n.listing_id, n.ring_id, n.body, n.created_at
   )
   select coalesce(jsonb_agg(jsonb_build_object(
       'id', t.id, 'to', u.email, 'kind', t.kind, 'body', t.body, 'ring', t.ring_id, 'who', w.name,
-      'stop', case when t.kind not in ('held', 'review_no', 'removed', 'banned', 'unbanned', 'digest') then private.stop_token(t.user_id, case when t.kind = 'match' then 'match' else 'all' end) end,
+      'key', case when t.kind in ('doubt', 'auto_stop', 'report') and t.listing_id is not null then private.desk_token(t.user_id, t.listing_id) end,
+      'stop', case when t.kind not in ('held', 'review_no', 'removed', 'banned', 'unbanned', 'digest', 'doubt', 'doubt_man', 'auto_stop', 'report', 'letter', 'proof', 'hold') then private.stop_token(t.user_id, case when t.kind = 'match' then 'match' else 'all' end) end,
       -- законът иска да кажем дали решението е взела програма
       'auto', case t.kind when 'banned' then (select g.auto from private.log g where g.user_id = t.user_id and g.what = 'banned' order by g.id desc limit 1)
         when 'review_no' then (select g.auto from private.log g where g.listing_id = t.listing_id and g.what = 'stopped' order by g.id desc limit 1) end,
-      'note', case t.kind when 'ring' then r.note
+      'note', case t.kind when 'ring' then r.note when 'doubt' then left(l.about, 400)
         when 'opened' then (select left(m.body, 600) from public.messages m where m.ring_id = t.ring_id and m.sender_id = r.owner_id and m.created_at = t.created_at limit 1)
         when 'message' then (select left(string_agg(m.body, E'\n' order by m.created_at), 600) from public.messages m where m.ring_id = t.ring_id and m.sender_id <> t.user_id and m.read_at is null) end,
       'card', case when t.kind = 'ring' then r.card end,
@@ -864,8 +939,8 @@ begin
   join auth.users u on u.id = t.user_id and u.email_confirmed_at is not null
   join public.profiles p on p.id = t.user_id and (p.banned_at is null or t.kind = 'banned')
   left join public.rings r on r.id = t.ring_id
-  left join public.profiles w on w.id = case when r.owner_id = t.user_id then r.tenant_id else r.owner_id end
-  left join public.listings l on l.id = t.listing_id;
+  left join public.listings l on l.id = t.listing_id
+  left join public.profiles w on w.id = case when t.kind in ('doubt', 'auto_stop', 'report') then l.owner_id when r.owner_id = t.user_id then r.tenant_id else r.owner_id end;
   return a || v;
 end $$;
 
@@ -1005,9 +1080,10 @@ end $$;
 -- решението на човека: каквото е пуснал той, автоматът не го спира за същото
 create or replace function public.admin_review(p_listing uuid, p_review text, p_reason text default null) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_owner uuid; v_reason text := nullif(btrim(left(p_reason, 600)), ''); r record;
+declare v_owner uuid; v_was text; v_reason text := nullif(btrim(left(p_reason, 600)), ''); r record;
 begin
   perform private.need_admin();
+  select l.review into v_was from public.listings l where l.id = p_listing;
   if p_review = 'blocked' then v_reason := coalesce(v_reason, 'Обявата не отговаря на правилата.'); end if;
   if p_review = 'ok' and exists (select 1 from public.listings l where l.id = p_listing and private.is_banned(l.owner_id)) then raise exception 'owner_banned' using errcode = 'P0001'; end if;
   if p_review = 'ok' then
@@ -1022,7 +1098,48 @@ begin
   for r in update public.reports set status = 'done' where listing_id = p_listing and status = 'new' returning reporter_id loop
     if p_review <> 'hold' then perform private.notify(r.reporter_id, case when p_review = 'blocked' then 'report_yes' else 'report_no' end, p_listing); end if;
   end loop;
-  if p_review <> 'hold' then perform private.notify(v_owner, case when p_review = 'ok' then 'review_ok' else 'review_no' end, p_listing, null, v_reason); end if;
+  -- светела ли е през цялото време, няма какво да му казваме
+  if p_review <> 'hold' and not (p_review = 'ok' and v_was = 'ok') then perform private.notify(v_owner, case when p_review = 'ok' then 'review_ok' else 'review_no' end, p_listing, null, v_reason); end if;
+end $$;
+
+-- Съмнителната обява на един екран: каква е, чия е, защо пишем и какво може да се направи.
+-- look само показва, stop я спира, ok казва, че е наред, или я връща.
+create or replace function private.decide(p_listing uuid, p_do text, p_reason text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare l public.listings;
+begin
+  select * into l from public.listings where id = p_listing for update;
+  if not found then return '{"gone": true}'; end if;
+  if p_do = 'stop' then perform public.admin_review(p_listing, 'blocked', p_reason);
+  elsif p_do = 'ok' and (l.status <> 'active' or l.review = 'blocked') then perform public.admin_status(p_listing, 'active');
+  elsif p_do = 'ok' then perform public.admin_review(p_listing, 'ok'); end if;
+  select * into l from public.listings where id = p_listing;
+  return jsonb_build_object('id', l.id, 'code', l.code, 'kind', l.kind, 'city', l.city, 'district', l.district, 'price', l.price, 'area', l.area, 'title', l.title, 'about', l.about, 'status', l.status, 'review', l.review, 'review_note', l.review_note,
+    'owner', (select jsonb_build_object('id', p.id, 'name', p.name, 'created_at', p.created_at, 'met_owner', p.met_owner, 'banned', p.banned_at is not null) from public.profiles p where p.id = l.owner_id),
+    'homes', (select count(*) from public.listings o where o.owner_id = l.owner_id and o.published_at is not null),
+    'photos', (select coalesce(jsonb_agg(x.path order by x.pos), '[]'::jsonb) from public.listing_photos x where x.listing_id = l.id),
+    'why', (select coalesce(jsonb_agg(jsonb_build_object('what', g.what, 'note', g.note, 'at', g.at) order by g.id desc), '[]'::jsonb) from (select * from private.log x where x.listing_id = l.id and x.auto and x.what in ('doubt', 'stopped', 'paused') order by x.id desc limit 6) g),
+    'reports', (select coalesce(jsonb_agg(jsonb_build_object('reason', x.reason, 'note', x.note) order by x.created_at desc), '[]'::jsonb) from public.reports x where x.listing_id = l.id and x.status = 'new'));
+end $$;
+
+create or replace function public.admin_case(p_listing uuid, p_do text default 'look', p_reason text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$ begin perform private.need_admin(); return private.decide(p_listing, p_do, p_reason); end $$;
+
+-- същото от самото писмо, без вход: ключът е за един домоуправител и за една обява и важи трийсет дни
+create or replace function public.by_letter(p_key text, p_do text default 'look', p_reason text default null) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare v text; v_admin uuid; j jsonb; v_claims text := current_setting('request.jwt.claims', true);
+begin
+  if p_key is null or p_key !~ '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\.\d{8}\.[0-9a-f]{40}$' then raise exception 'old_link' using errcode = 'P0001'; end if;
+  v := left(p_key, -41);
+  if private.desk_sign(v) is distinct from p_key or to_char(now(), 'YYYYMMDD') > split_part(v, '.', 3) then raise exception 'old_link' using errcode = 'P0001'; end if;
+  v_admin := split_part(v, '.', 1)::uuid;
+  if not exists (select 1 from public.admins a where a.user_id = v_admin) then raise exception 'old_link' using errcode = 'P0001'; end if;
+  -- само докато трае това решение, действаме от името на домоуправителя, до когото е писмото
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_admin, 'role', 'authenticated', 'aal', 'aal2')::text, true);
+  j := private.decide(split_part(v, '.', 2)::uuid, p_do, p_reason);
+  perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
+  return j;
 end $$;
 
 -- светни, приспи, отбележи като отдадена. Работи за всяка обява.
@@ -1093,7 +1210,7 @@ begin
   perform private.need_admin();
   return (select coalesce(jsonb_agg(private.log_row(g) order by g.id desc), '[]'::jsonb) from (
     select * from private.log x where (p_before is null or x.id < p_before)
-      and case p_what when 'auto' then x.auto when 'mine' then not x.auto when 'stops' then x.what in ('stopped', 'paused', 'banned') when 'asked' then x.what = 'sworn' when 'refused' then x.what in ('refused', 'ring_refused') else true end
+      and case p_what when 'auto' then x.auto when 'mine' then not x.auto when 'stops' then x.what in ('stopped', 'paused', 'banned') when 'asked' then x.what in ('doubt', 'sworn') when 'refused' then x.what in ('refused', 'ring_refused') else true end
     order by x.id desc limit least(greatest(p_limit, 1), 100)) g);
 end $$;
 
@@ -1123,7 +1240,7 @@ create or replace function public.admin_save_rules(p_set jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   perform private.need_admin();
-  update private.rules r set auto = n.auto, open_publish = n.open_publish, open_ring = n.open_ring, max_live = n.max_live, max_year = n.max_year, top_live = n.top_live, top_year = n.top_year, stop_reports = n.stop_reports, stop_votes = n.stop_votes, cheap = n.cheap, mail = n.mail, updated_at = now()
+  update private.rules r set auto = n.auto, ask = n.ask, alert = n.alert, open_publish = n.open_publish, open_ring = n.open_ring, max_live = n.max_live, max_year = n.max_year, top_live = n.top_live, top_year = n.top_year, stop_reports = n.stop_reports, stop_votes = n.stop_votes, cheap = n.cheap, mail = n.mail, updated_at = now()
   from (select (jsonb_populate_record(x, p_set - 'id' - 'updated_at')).* from private.rules x) n;
   if p_set ? 'per_day' then update private.mail_key set per_day = least(greatest((p_set ->> 'per_day')::int, 0), 1000000); end if;
   perform private.write_log('rules', auth.uid(), null, (select string_agg(e.key || ': ' || e.value, ', ') from jsonb_each_text(p_set) e), false);
@@ -1174,6 +1291,10 @@ end $$;
 grant execute on function private.is_admin(), private.is_banned(uuid), private.new_code() to anon, authenticated;
 -- по тези ключове има индекси, а индексът се пише от името на човека, който записва
 grant execute on function private.phone_key(text), private.addr_key(text), private.text_key(text) to authenticated;
+revoke execute on function public.by_letter(text, text, text) from public;
+revoke execute on function public.admin_case(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.admin_case(uuid, text, text) to authenticated;
+grant execute on function public.by_letter(text, text, text) to anon, authenticated;
 revoke execute on function public.publish_listing(uuid, boolean), public.vote(uuid, text), public.second_chance(uuid), public.can_retry(uuid), public.my_ban(), public.admin_people(text, text, integer, integer), public.admin_person(uuid), public.admin_set_person(uuid, jsonb), public.admin_delete_person(uuid),
   public.admin_status(uuid, text), public.admin_delete_listing(uuid, text), public.admin_log(bigint, text, integer), public.admin_undo(bigint), public.admin_rules(), public.admin_save_rules(jsonb), public.admin_block(text, text, text), public.admin_unblock(text, text), public.admin_digest() from public, anon, authenticated;
 grant execute on function public.publish_listing(uuid, boolean), public.vote(uuid, text), public.second_chance(uuid), public.can_retry(uuid), public.my_ban(), public.admin_people(text, text, integer, integer), public.admin_person(uuid), public.admin_set_person(uuid, jsonb), public.admin_delete_person(uuid),

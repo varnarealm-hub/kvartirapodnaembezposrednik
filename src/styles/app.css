@@ -437,6 +437,9 @@
 .hourgrid .hour:not(.on) { background: var(--field); }
 .pub-nav { padding-top: 10px; }
 .paste { --field: var(--bg); --g: 12px; }
+.decide > * { max-width: 720px; }
+.casepics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .casepics .pic { aspect-ratio: 4 / 3; }
+.casetext { white-space: pre-line; overflow-wrap: anywhere; }
 .pasteopen { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; text-align: left; color: inherit; cursor: pointer; }
 .pasteopen span { flex: 1; } .pasteopen svg { flex: none; width: 22px; height: 22px; }
 .codein { max-width: 260px; font-size: 26px; font-weight: 800; letter-spacing: .16em; }

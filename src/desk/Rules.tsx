@@ -17,9 +17,9 @@ export function Rules({ onDone }: { onDone: () => void }) {
   if (!r) return <Loading />
   const save = (s: Set, t = 'Записано. Важи веднага.') => { const was = r; set({ ...r, ...s }); api.saveRules(s).then(() => { toast(t); onDone() }, (e) => { set(was); oops(e) }) }
   const N: [keyof Pick<R, 'max_live' | 'max_year' | 'top_live' | 'top_year' | 'stop_reports' | 'stop_votes'>, string, string, number, number][] = [
-    ['max_live', 'Обяви наведнъж без въпрос', 'За следващата само питаме „Жилището твое ли е?“. Едно натискане и свети.', 1, 20],
-    ['max_year', 'Жилища за година без въпрос', 'Същото, когато един човек пуска различни жилища през годината.', 1, 50],
-    ['top_live', 'Обяви наведнъж, най-много', 'Над тях се чака двама наематели да потвърдят собственика.', 1, 100],
+    ['max_live', 'Обяви наведнъж без съмнение', r.ask ? 'За следващата първо питаме „Жилището твое ли е?“.' : 'Следващата пак свети, но ти пишем.', 1, 50],
+    ['max_year', 'Жилища за година без съмнение', 'Същото, когато един човек пуска различни жилища през годината.', 1, 100],
+    ['top_live', 'Обяви наведнъж, най-много', 'Над тях се чака двама наематели да потвърдят собственика.', 1, 200],
     ['top_year', 'Жилища за година, най-много', 'Същото за цялата година.', 1, 200],
     ['stop_reports', 'Сигнали, които спират обява', 'Броят се само различни хора с профил поне от два дни.', 1, 20],
     ['stop_votes', 'Души, които казват „брокер“', 'Толкова спират целия профил. Човекът може да се върне веднъж.', 1, 20],
@@ -27,7 +27,9 @@ export function Rules({ onDone }: { onDone: () => void }) {
   return (
     <div className="stack rules-desk" style={{ '--g': '44px' } as React.CSSProperties}>
       <section className="stack"><h2 className="h3">Автоматиката</h2>
-        <Switch checked={r.auto} onChange={(auto) => save({ auto }, auto ? 'Сайтът пак решава сам.' : 'Съмнителните обяви вече чакат теб.')}><b>Сайтът решава сам</b><span className="soft small" style={{ display: 'block' }}>{r.auto ? 'Обявите светват веднага. За съмнителното пита собственика, а сигурното го връща да се поправи' : 'Съмнителните обяви са скрити, докато не ги погледнеш в „Обяви“'}</span></Switch>
+        <Switch checked={r.auto} onChange={(auto) => save({ auto }, auto ? 'Сайтът пак решава сам.' : 'Съмнителните обяви вече чакат теб.')}><b>Сайтът решава сам</b><span className="soft small" style={{ display: 'block' }}>{r.auto ? 'Всеки пуска сам и обявата светва веднага. Връщат се само тези с комисион, с пари преди оглед и от спрени хора' : 'Съмнителните обяви са скрити, докато не ги погледнеш в „Обяви“'}</span></Switch>
+        <Switch checked={r.alert} onChange={(alert) => save({ alert }, alert ? 'При съмнение ще ти пишем веднага.' : 'Съмненията остават само в дневника.')}><b>Пиши ми при съмнение за злоупотреба</b><span className="soft small" style={{ display: 'block' }}>Имейл с причината и копче, от което спираш обявата</span></Switch>
+        <Switch checked={r.ask} onChange={(ask) => save({ ask }, ask ? 'При съмнение вече първо питаме собственика.' : 'Съмнителните обяви пак светват веднага.')}><b>Първо питай при съмнение</b><span className="soft small" style={{ display: 'block' }}>{r.ask ? 'Собственикът отговаря „Жилището твое ли е?“ и чак тогава обявата свети' : 'По-строго. Включи го, ако брокерите станат много'}</span></Switch>
         <Switch checked={r.open_publish} onChange={(open_publish) => save({ open_publish })}><b>Приемаме нови обяви</b><span className="soft small" style={{ display: 'block' }}>Изключи го, ако нещо се обърка</span></Switch>
         <Switch checked={r.open_ring} onChange={(open_ring) => save({ open_ring })}><b>Може да се звъни</b><span className="soft small" style={{ display: 'block' }}>Старите разговори остават отворени</span></Switch></section>
 
@@ -39,8 +41,8 @@ export function Rules({ onDone }: { onDone: () => void }) {
       <Blocklist list={r.blocklist} reload={() => { reload(); onDone() }} />
 
       <section className="stack"><h2 className="h3">Писма до теб</h2>
-        <Pick name="mail" label="Кога да ти пишем" options={[['week', 'Веднъж седмично'], ['now', 'За всяко нещо'], ['never', 'Никога']]} value={r.mail} onChange={(mail) => save({ mail })} />
-        <p className="soft">Отчетът идва в понеделник сутрин. Две писма идват веднага, каквото и да избереш: сигнал за незаконно съдържание и въпрос за лични данни. За тях законът дава срок.</p>
+        <Pick name="mail" label="Кога да ти пишем" options={[['week', 'Отчет веднъж седмично'], ['now', 'За всяко писмо'], ['never', 'Без отчет']]} value={r.mail} onChange={(mail) => save({ mail })} />
+        <p className="soft">Отчетът идва в понеделник сутрин. Съмненията за злоупотреба имат свое копче горе. Две писма идват веднага, каквото и да избереш: сигнал за незаконно съдържание и въпрос за лични данни. За тях законът дава срок.</p>
         <div className="row"><button type="button" className="btn sm quiet" onClick={() => api.reportNow().then(() => toast('Отчетът е в домофона ти, а след малко и в пощата.'), oops)}><Icon name="send" />Прати отчета сега</button></div>
         <div className="row between limit"><div className="grow"><b>Писма на ден до всички</b><p className="soft small">Колкото позволява планът в Resend. Каквото не се побере, се вижда на сайта.</p></div><PerDay value={r.per_day} onSave={(per_day) => save({ per_day })} /></div></section>
 

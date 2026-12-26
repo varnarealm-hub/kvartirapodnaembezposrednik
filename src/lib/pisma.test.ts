@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { authLetters, html, plain } from '../../supabase/functions/pisma/letters.ts'
-import { ASKED, FIELD, WHY, newsLetters, type News } from '../../supabase/functions/pisma/news.ts'
-import { ASK, FIX, FLAGS } from '../data/dict'
+import { ASKED, FIELD, SIGNAL, WHY, newsLetters, type News } from '../../supabase/functions/pisma/news.ts'
+import { ASK, FIX, FLAGS, REASONS } from '../data/dict'
 import { logWhy, undoLabel } from '../desk/words'
 import { keepWay, takeWay } from './natam'
 
@@ -11,9 +11,28 @@ const news = (x: Partial<News>): News => ({ id: 1, to: 'nikol@primer.bg', stop: 
 const DIR = 'supabase/migrations/'
 /** Аргументите на едно повикване, разделени само по външните запетаи */
 const args = (s: string) => { const out = ['']; let deep = 0; for (const c of s) { if (c === ')' && !deep) break; if (c === ',' && !deep) { out.push(''); continue } deep += c === '(' ? 1 : c === ')' ? -1 : 0; out[out.length - 1] += c } return out }
-/** Видът е вторият аргумент на private.notify и първият на private.tell_admins */
+/** Видът е вторият аргумент на private.notify и първият на private.tell_admins и private.alert */
 const kinds = new Set(readdirSync(DIR).flatMap((f) => readFileSync(DIR + f, 'utf8').split('\n')).filter((l) => !/create or replace|revoke/.test(l))
-  .flatMap((l) => [...l.matchAll(/private\.(notify|tell_admins)\(/g)].flatMap((m) => [...(args(l.slice(m.index + m[0].length))[m[1] === 'notify' ? 1 : 0] ?? '').matchAll(/(?<!= )'([a-z_]+)'/g)].map((x) => x[1]!))))
+  .flatMap((l) => [...l.matchAll(/private\.(notify|tell_admins|alert)\(/g)].flatMap((m) => [...(args(l.slice(m.index + m[0].length))[m[1] === 'notify' ? 1 : 0] ?? '').matchAll(/(?<!= )'([a-z_]+)'/g)].map((x) => x[1]!))))
+
+describe('писмата при съмнение', () => {
+  const key = 'a.b.20270125.c'
+  it('казва коя е обявата, чия е, защо и се решава с едно копче', () => {
+    const [one] = newsLetters([news({ kind: 'doubt', stop: null, who: 'Злати', note: 'Агенция Мечта предлага. Виж www.mechta.bg', body: 'broker_words: агенция, agency_name: Топ Имоти, ООД, photo_twin', key })])
+    expect(one!.letter.subject.replace(/\u00a0/g, ' ')).toBe('Съмнение: двустаен в Чайка, 1 540 €')
+    expect(one!.letter.text[0]).toContain('Пусна я Злати. Обявата свети, нищо не е спряно.')
+    expect(one!.letter.text[1]).toBe('Какво прави впечатление: в текста има дума като от агенция: „агенция“; името на профила прилича на фирма: „Топ Имоти, ООД“; снимка се повтаря в обява на друг човек.')
+    expect(one!.letter.quote).toBe('Агенция Мечта предлага. Виж [линк]'); expect(one!.letter.button![1]).toBe(`https://kvartiribezposrednik.com/domoupravitel?klyuch=${key}`); expect(plain(one!.letter)).not.toContain('spri=')
+  })
+  it('сигнал, спряна обява и съмнение за човек', () => {
+    const [r] = newsLetters([news({ kind: 'report', stop: null, body: 'broker: Вдигна ми агенция.', key })]); expect(r!.letter.text.join(' ')).toContain('Причината: това е брокер или агенция.'); expect(r!.letter.quote).toBe('Вдигна ми агенция.'); expect(r!.letter.button![1]).toContain('klyuch=')
+    const [bare] = newsLetters([news({ kind: 'report', stop: null, body: 'scam' })]); expect(bare!.letter.quote).toBeUndefined(); expect(bare!.letter.button![1]).toContain('vid=asked')
+    const [s] = newsLetters([news({ kind: 'auto_stop', stop: null, body: '3 различни хора сигнализираха.', key })]); expect(s!.letter.title).toBe('Сайтът спря обява'); expect(s!.letter.small).toContain('връщаш')
+    const [m] = newsLetters([news({ kind: 'doubt_man', stop: null, home: null, body: 'u-1;Борис;rang_broker' })]); expect(m!.letter.text[0]).toBe('Собственик каза, че му звъни като брокер. Става дума за Борис, а звънецът вече е прибран.'); expect(m!.letter.button![1]).toContain('chovek=u-1')
+    const [b] = newsLetters([news({ kind: 'doubt_man', stop: null, home: null, body: 'u-1;Борис;banned: 2 души казаха, че е посредник; провери.' })]); expect(b!.letter.subject).toBe('Сайтът спря профила на Борис'); expect(b!.letter.quote).toBe('2 души казаха, че е посредник; провери.')
+    expect(Object.keys(SIGNAL).sort()).toEqual(Object.keys(REASONS).sort())
+  })
+})
 
 describe('писмото за входа', () => {
   it('носи и копче, и код за преписване', () => {
@@ -35,7 +54,8 @@ describe('писмото за входа', () => {
 })
 
 describe('писмата', () => {
-  const LAW = ['held', 'review_no', 'removed', 'banned', 'unbanned', 'digest']
+  // решенията по закон и писмата до домоуправителя нямат копче за отписване
+  const LAW = ['held', 'review_no', 'removed', 'banned', 'unbanned', 'digest', 'doubt', 'doubt_man', 'auto_stop', 'report', 'letter', 'proof', 'hold']
   it('всяко известие от базата има писмо с копче и линк за спиране', () => {
     // тези две ги пише направо заявка, а не private.notify
     kinds.delete('left'); for (const k of ['match', 'how_was', 'digest']) kinds.add(k)

@@ -134,6 +134,7 @@ export function Publish() {
         <h1>{done.review === 'ok' ? 'Прозорецът ти светна' : 'Бабите искат да погледнат'}</h1>
         {done.review === 'ok' ? <><p className="lead">Обявата е на сайта. Щом някой звънне, ще го видиш в домофона.</p>
           {done.cleaned && <p className="note"><b>Махнахме телефона, имейла или линка от текста,</b> за да не ти звънят агенции. Наемателите ги виждат, щом им отвориш. Телефонът се пише във <Link to="/az">визитката ти</Link>.</p>}
+          {done.flags.includes('photo_twin') && <p className="note">Поне една снимка стои и в обява на друг човек, затова до обявата има предупреждение. Сложиш ли свои, то изчезва. Ако са твои и някой ги е взел, <Link to={`/kontakti?za=listing&ot=/o/${done.code}`}>пиши ни</Link>.</p>}
           {done.flags.includes('too_cheap') && <p className="note">Цената е много под обичайната за града, затова до нея има предупреждение към наемателите. Ако имаш грешка в числото, <Link to={`/pusni/${id}?stapka=2`}>поправи го</Link>.</p>}</>
           : <p className="lead">Обявата е запазена, но първо ще я прегледа човек: {flagsText(done.flags)}.</p>}
         <div className="row"><Link className="btn lg" to={`/o/${done.code}`}>Виж обявата</Link>{done.review === 'ok' && <Link className="btn lg line" to={`/afish/${done.code}`}><Icon name="print" />Афиш за блока</Link>}</div>

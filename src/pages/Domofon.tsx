@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api'
 import type { Notice, Ring, Says } from '../api/types'
 import { KINDS, flagsText } from '../data/dict'
+import { logWhy } from '../desk/words'
 import { ago, dayNamed, dayShort, eur, peopleText, time } from '../lib/format'
 import { useApp, useLoad } from '../state'
 import { Face, Sheet, buzz } from '../ui/bits'
@@ -53,11 +54,13 @@ export function Domofon() {
   )
 }
 
-const TEXT: Record<string, string> = { still_free: 'Още ли е свободна? Потвърди, за да остане на сайта.', slept: 'Обявата заспа, защото не беше потвърдена. Събуди я с едно натискане.', review_ok: 'Прегледахме обявата. Всичко е наред, свети.', review_no: 'Обявата ти е спряна.', held: 'Скрихме обявата ти. Поправи я и я пусни пак, светва веднага.', edited: 'Домоуправителят поправи нещо в обявата ти.', removed: 'Обявата ти е изтрита.', digest: 'Седмичният отчет е готов.', banned: 'Профилът ти е спрян.', unbanned: 'Профилът ти пак е отворен, заедно с обявите.', report_yes: 'Сигналът ти помогна: обявата вече не се вижда.', report_no: 'Прегледахме обявата от сигнала ти и я оставяме.', proof_ok: 'Документът е проверен. Вече си „Проверен собственик“.', proof_no: 'Документът не стигна за проверката. Опитай с друг.', rented: 'Квартирата, на която звъня, вече е отдадена.', report: 'Има нов сигнал за обява.', hold: 'Обява чака преглед.', proof: 'Документ за собственост чака проверка.', letter: 'Ново писмо от „Контакти“.' }
-const DESK = ['report', 'hold', 'proof', 'letter', 'digest']
+const TEXT: Record<string, string> = { still_free: 'Още ли е свободна? Потвърди, за да остане на сайта.', slept: 'Обявата заспа, защото не беше потвърдена. Събуди я с едно натискане.', review_ok: 'Прегледахме обявата. Всичко е наред, свети.', review_no: 'Обявата ти е спряна.', held: 'Скрихме обявата ти. Поправи я и я пусни пак, светва веднага.', edited: 'Домоуправителят поправи нещо в обявата ти.', removed: 'Обявата ти е изтрита.', digest: 'Седмичният отчет е готов.', auto_stop: 'Сайтът спря обява. Виж защо.', banned: 'Профилът ти е спрян.', unbanned: 'Профилът ти пак е отворен, заедно с обявите.', report_yes: 'Сигналът ти помогна: обявата вече не се вижда.', report_no: 'Прегледахме обявата от сигнала ти и я оставяме.', proof_ok: 'Документът е проверен. Вече си „Проверен собственик“.', proof_no: 'Документът не стигна за проверката. Опитай с друг.', rented: 'Квартирата, на която звъня, вече е отдадена.', report: 'Има нов сигнал за обява.', hold: 'Обява чака преглед.', proof: 'Документ за собственост чака проверка.', letter: 'Ново писмо от „Контакти“.' }
+const DESK = ['report', 'hold', 'proof', 'letter', 'digest', 'doubt', 'auto_stop', 'doubt_man']
+/** Известията на домоуправителя водят право при решението */
+const deskPath = (n: Notice) => (n.listing_id && ['doubt', 'auto_stop', 'report'].includes(n.kind) ? `/domoupravitel?reshi=${n.listing_id}` : n.kind === 'doubt_man' ? `/domoupravitel?t=hora&chovek=${n.body?.split(';')[0] ?? ''}` : '/domoupravitel' + (n.kind === 'digest' ? '' : '?t=pisma'))
 function NoticeRow({ n }: { n: Notice }) {
-  const text = n.kind === 'match' ? `Светна нова квартира по търсенето „${n.body}“.` : n.kind === 'held' && n.body ? `Скрихме обявата ти: ${flagsText(n.body.split(','))}. Поправи я и я пусни пак, светва веднага.` : TEXT[n.kind] ?? n.body ?? 'Ново известие'
-  return <li><Link className="note lampy noticerow" to={DESK.includes(n.kind) ? '/domoupravitel' + (n.kind === 'digest' ? '' : '?t=pisma') : n.kind === 'match' ? '/lyubimi' : '/az'}><span>{text}{['proof_no', 'review_no', 'removed', 'banned'].includes(n.kind) && n.body ? ` ${n.body}` : ''}</span></Link></li>
+  const text = n.kind === 'match' ? `Светна нова квартира по търсенето „${n.body}“.` : n.kind === 'held' && n.body ? `Скрихме обявата ти: ${flagsText(n.body.split(','))}. Поправи я и я пусни пак, светва веднага.` : n.kind === 'doubt' ? `Виж тази обява. ${logWhy({ what: 'doubt', note: n.body })}` : n.kind === 'doubt_man' ? `Съмнение за ${n.body?.split(';')[1] ?? 'човек'}. Виж и реши.` : TEXT[n.kind] ?? n.body ?? 'Ново известие'
+  return <li><Link className="note lampy noticerow" to={DESK.includes(n.kind) ? deskPath(n) : n.kind === 'match' ? '/lyubimi' : '/az'}><span>{text}{['proof_no', 'review_no', 'removed', 'banned'].includes(n.kind) && n.body ? ` ${n.body}` : ''}</span></Link></li>
 }
 
 const SAID: Record<Says, string> = { owner: 'Каза ни, че те посрещна собственикът.', broker: 'Каза ни, че те посрещна брокер.', nobody: 'Каза ни, че никой не е дошъл.' }

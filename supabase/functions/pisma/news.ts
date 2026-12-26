@@ -9,6 +9,8 @@ export type News = {
   letter?: string
   /** Решението го е взела програма. Законът иска да го кажем. */
   auto?: boolean | null
+  /** Само в писмата до домоуправителя: отваря решението за тази обява, без вход */
+  key?: string | null
 }
 
 const KIND: Record<string, string> = { room: 'стая', studio: 'едностаен', two: 'двустаен', three: 'тристаен', four: 'четиристаен', maison: 'мезонет', house: 'къща' }
@@ -30,7 +32,13 @@ export const WHY: Record<string, string> = {
   said_rented: 'няколко души казаха, че вече е отдадена', said_price: 'няколко души казаха, че цената е друга',
   broker_words: 'в текста има дума като от агенция', agency_name: 'името на профила прилича на фирма', agency_mail: 'имейлът на профила прилича на агенция', many_flats: 'един човек предлага повече жилища от обичайното',
   reported: 'няколко души са сигнализирали', too_cheap: 'цената е много под обичайната за града', same_address: 'същият адрес стои и в обява на друг човек', copy_text: 'същият текст стои и в обява на друг човек',
+  // тези ги получава само домоуправителят
+  before: 'първо искаше комисион или пари преди оглед, после махна думата', met_broker: 'наемател каза, че на огледа го е посрещнал брокер', rang_broker: 'собственик каза, че му звъни като брокер',
 }
+/** Защо някой е казал на бабите. Същите като REASONS в src/data/dict.ts. */
+export const SIGNAL: Record<string, string> = { broker: 'това е брокер или агенция', fake: 'обявата е измислена', rented: 'вече е отдадена', price: 'цената е друга', scam: 'искат пари преди оглед', other: 'друго' }
+/** „broker_words: агенция, photo_twin“ става „в текста има дума като от агенция: „агенция“; снимка се повтаря…“ */
+export const reasons = (note: string | null) => (note ?? '').split(/, (?=[a-z_]+(?::|,|$))/).map((x) => { const [, k = '', w] = /^([a-z_]+)(?:: (.+))?$/s.exec(x) ?? []; return WHY[k] ? WHY[k] + (w && !/^\d+$/.test(w) ? `: „${w}“` : '') : '' }).filter(Boolean)
 /** За тези само питаме „Жилището твое ли е?“. Същите като ASK в src/data/dict.ts. */
 export const ASKED = ['broker_words', 'agency_name', 'agency_mail', 'many_flats']
 const APPEAL = 'Не приемаш решението? До шест месеца ни пиши от „Контакти“ и ще погледне човек, безплатно е. Можеш да се обърнеш и към съд или към орган за решаване на спорове извън съда.'
@@ -63,6 +71,11 @@ function one(n: News): Letter | null {
   const h = n.home; const who = n.who ?? 'Някой'; const talk = `${SITE}/domofon/${n.ring}`
   if (n.kind === 'letter') return { subject: 'Ново писмо от сайта', title: 'Ново писмо', text: ['Дойде през „Контакти“.'], quote: n.body ?? '', button: ['Отвори кутията', `${SITE}/domoupravitel?t=pisma`], small: 'Сигнал за незаконно съдържание се гледа възможно най-скоро, а на въпрос за лични данни се отговаря до един месец. Затова тези писма идват веднага.' }
   if (n.kind === 'digest') return digest(n.body)
+  if (n.kind === 'doubt_man') {
+    const [id = '', name = 'човек', ...rest] = (n.body ?? '').split(';'); const why = rest.join(';')
+    const banned = /^banned: ([\s\S]+)$/.exec(why)?.[1]
+    return { subject: banned ? `Сайтът спря профила на ${name}` : `Съмнение за ${name}`, title: banned ? 'Сайтът спря профил' : 'Съмнение за човек', text: banned ? [`${name}. Обявите от този профил също са скрити.`] : [`${cap(reasons(why)[0] ?? 'има съмнение')}. Става дума за ${name}, а звънецът вече е прибран.`], quote: banned, button: ['Виж и реши', `${SITE}/domoupravitel?t=hora&chovek=${id}`], small: banned ? 'Ако е грешка, оттам връщаш профила с едно натискане. Пита за вход.' : 'Ако всичко е наред, не прави нищо. Копчето пита за вход.' }
+  }
   if (n.kind === 'removed') return { subject: 'Обявата ти е изтрита', title: 'Обявата ти е изтрита', text: ['Изтрихме твоя обява. Решението взе човек. Коя и защо:'], quote: n.body ?? undefined, button: ['Виж правилата', `${SITE}/pravila-za-sadarzhanie`], small: APPEAL }
   if (n.kind === 'proof') return { subject: 'Документ чака проверка', title: 'Документ за собственост', text: [h ? `Дойде документ от собственика на ${full(h)}.` : 'Собственик прати документ.', 'Файлът се трие веднага след решението ти.'], button: ['Прегледай', `${SITE}/domoupravitel?t=pisma`] }
   if (n.kind === 'proof_ok') return { subject: 'Вече си проверен собственик', title: 'Проверен собственик', text: ['Документът е наред. Табелката вече стои на обявите ти, а файлът е изтрит.'], button: ['Към профила', `${SITE}/az`] }
@@ -106,7 +119,14 @@ function one(n: News): Letter | null {
   if (n.kind === 'report_yes') return { subject: 'Сигналът ти помогна', title: 'Спряхме я', text: [`Обявата за ${full(h)} вече не се вижда. Благодарим, че каза на бабите.`], button: ['Към сайта', `${SITE}/tarsi`] }
   if (n.kind === 'report_no') return { subject: 'Погледнахме сигнала ти', title: 'Обявата остава', text: [`Прегледахме обявата за ${full(h)} и не намерихме нарушение.`], button: ['Пиши ни още', `${SITE}/kontakti?za=illegal&ot=/o/${h.code}`], small: APPEAL }
   if (n.kind === 'hold') return { subject: `Обява чака преглед: ${brief(h)}`, title: 'Обява чака преглед', text: [`${cap(full(h))}, ${eur(h.price)}, ${m2(h.area)}. Докато не я пуснеш, никой не я вижда.`], button: ['Прегледай', `${SITE}/domoupravitel?t=obyavi`] }
-  if (n.kind === 'report') return { subject: `Сигнал за обява: ${brief(h)}`, title: 'Някой каза на бабите', text: [`Има сигнал за ${full(h)}, ${eur(h.price)}.`], quote: n.body ?? undefined, button: ['Виж сигнала', `${SITE}/domoupravitel?t=pisma`] }
+  const from = n.who ? ` Пусна я ${n.who}.` : ''
+  const decide = n.key ? `${SITE}/domoupravitel?klyuch=${n.key}` : `${SITE}/domoupravitel?t=dnevnik&vid=asked`
+  if (n.kind === 'report') {
+    const [, k = '', said] = /^([a-z]+)(?:: ([\s\S]+))?$/.exec(n.body ?? '') ?? []
+    return { subject: `Сигнал: ${brief(h)}`, title: 'Някой каза на бабите', text: [`За ${full(h)}, ${eur(h.price)}.${from}`, SIGNAL[k] ? `Причината: ${SIGNAL[k]}.` : '', 'Обявата още свети. Съберат ли се още сигнали от различни хора, слиза сама.'].filter(Boolean), quote: said ?? (SIGNAL[k] ? undefined : n.body ?? undefined), button: ['Виж и реши', decide], small: 'Ако всичко е наред, не прави нищо.' }
+  }
+  if (n.kind === 'doubt') return { subject: `Съмнение: ${brief(h)}, ${eur(h.price)}`, title: 'Виж тази обява', text: [`${cap(full(h))}, ${eur(h.price)}.${from} Обявата свети, нищо не е спряно.`, `Какво прави впечатление: ${reasons(n.body).join('; ') || 'има съмнение'}.`], quote: n.note ?? undefined, button: ['Виж и реши', decide], small: 'Ако всичко е наред, не прави нищо. Копчето работи без вход, затова не препращай писмото.' }
+  if (n.kind === 'auto_stop') return { subject: `Сайтът спря обява: ${brief(h)}`, title: 'Сайтът спря обява', text: [`${cap(full(h))}, ${eur(h.price)}.${from} Причината:`], quote: n.body ?? undefined, button: ['Виж я', decide], small: 'Ако е грешка, оттам я връщаш с едно натискане. Копчето работи без вход, затова не препращай писмото.' }
   if (n.kind === 'match') return { subject: `Светна нова: ${full(h)}, ${eur(h.price)}`, title: 'Светна нов прозорец', text: [`${cap(full(h))}, ${m2(h.area)}, ${eur(h.price)} на месец.`, `Пишем ти, защото пазиш търсенето „${n.body}“.`], button: ['Виж я', `${SITE}/o/${h.code}`] }
   return null
 }

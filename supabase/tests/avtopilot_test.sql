@@ -41,7 +41,9 @@ update public.profiles set created_at = now() - interval '10 days';
 \set shef  't.u(4)'
 insert into private.admin_emails values ('test4@example.test') on conflict do nothing;
 insert into public.admins values (:shef);
-select t.ok((select auto from private.rules), 'автопилотът е пуснат по начало');
+select t.ok((select auto and alert and not ask from private.rules), 'по начало сайтът решава сам, при съмнение не пита, а пише на домоуправителя');
+-- дотук и надолу: строгият ред, „Първо питай“. Свободният, който е по начало, е накрая.
+update private.rules set ask = true;
 -- пробите не зависят от часа, в който се пускат
 create or replace function private.is_day() returns boolean language sql stable as $$ select true $$;
 
@@ -326,6 +328,67 @@ select t.act_as(null); select public.write_letter('mistake', 'Портиерът
 select private.digest(); select t.ok((select body::jsonb @> '{"letters":2}' and (body::jsonb ->> 'refused')::int > 0 from public.notices where kind = 'digest'), 'седмичният отчет събира всичко');
 update private.rules set mail = 'never'; delete from public.notices; select private.digest(); select t.ok(not exists (select 1 from public.notices), 'спре ли го, не идва');
 select t.act_as(:shef); select public.admin_digest(); select t.ok((select count(*) from public.notices where kind = 'digest') = 1, 'но може да го поиска веднага');
+
+-- ───── свободният ред, както е по начало: обявата свети, а домоуправителят получава писмо ─────
+select t.root(); update private.rules set ask = false, mail = 'week', stop_votes = 2, max_live = 3; delete from public.notices; delete from private.log; delete from private.cleared; delete from public.votes; delete from public.reports;
+create function t.mail(p_kind text) returns setof public.notices language sql security definer as $$ select * from public.notices where kind = p_kind and user_id = t.u(4) order by id $$; grant execute on function t.mail(text) to anon, authenticated;
+select t.act_as(t.u(21)); select t.flat('Бриз', 'Агенция Мечта предлага светъл апартамент.', 470) as s1 \gset
+select public.publish_listing(:'s1') as p \gset
+select t.ok(:'p'::jsonb @> '{"status":"active","review":"ok","flags":[]}', 'дума като „агенция“: светва веднага и без въпрос'); select t.ok((select flags = '{}' from public.listings where id = :'s1'), 'а в самата обява не пише, че ни съмнява');
+select t.root(); select t.ok((select count(*) from t.mail('doubt')) = 1 and (select body = 'broker_words: агенция' and listing_id = :'s1' from t.mail('doubt')), 'домоуправителят получава една вест, с причината');
+select private.patrol(); select private.patrol(); select t.act_as(t.u(21)); select public.publish_listing(:'s1'); select t.root(); select t.ok((select count(*) from t.mail('doubt')) = 1 and (select status = 'active' from public.listings where id = :'s1'), 'за същото не пишем втори път и обиколката не я гаси');
+-- честната обява не дава повод за писмо
+select t.act_as(t.u(22)); select t.flat('Чайка', 'Предлагаме Ви просторен апартамент, без посредници и без комисион.', 520) as s2 \gset
+select t.ok(public.publish_listing(:'s2') @> '{"review":"ok","flags":[]}', 'честната свети'); select t.root(); select t.ok((select count(*) from t.mail('doubt')) = 1, 'и за нея никой не получава писмо');
+-- поискал е комисион, махнал е думата: свети, но се знае
+select t.act_as(t.u(23)); select t.flat('Левски', 'Просторен. Комисион 50%.', 500) as s3 \gset
+select t.ok(public.publish_listing(:'s3') @> '{"review":"fix","flags":["fee_words"]}', 'комисион не минава и при свободния ред'); update public.listings set about = 'Просторен.' where id = :'s3'; select t.ok(public.publish_listing(:'s3') @> '{"review":"ok"}', 'махне ли го, свети');
+select t.root(); select t.ok(exists (select 1 from t.mail('doubt') where listing_id = :'s3' and body = 'before: комисион 50%'), 'но домоуправителят научава какво е искал първо');
+-- чужда снимка: сама е предупреждение, с ниска цена не минава
+update public.listing_photos set dhash = 1234567890123456788, created_at = now() - interval '3 days' where id = (select id from public.listing_photos where listing_id = :'s2' order by pos limit 1);
+select t.act_as(t.u(24)); select t.flat('Виница', 'Тих и светъл.', 460) as s4 \gset
+insert into public.listing_photos (listing_id, path, pos, dhash) values (:'s4', t.u(24) || '/chuzhda.webp', 3, 1234567890123456788);
+select t.ok(public.publish_listing(:'s4') @> '{"review":"ok","flags":["photo_twin"]}', 'повторена снимка: свети с предупреждение'); select t.root(); select private.patrol();
+select t.ok((select status = 'active' and flags = array['photo_twin'] from public.listings where id = :'s4') and exists (select 1 from t.mail('doubt') where listing_id = :'s4' and body = 'photo_twin'), 'предупреждението остава и след обиколката, а домоуправителят има писмо');
+select t.act_as(t.u(24)); update public.listings set price = 60 where id = :'s4'; select t.ok(public.publish_listing(:'s4') @> '{"review":"fix"}' and public.publish_listing(:'s4') -> 'flags' @> '["photo_twin"]', 'чужда снимка и цена за стръв: това вече не минава');
+update public.listings set price = 460 where id = :'s4'; select public.publish_listing(:'s4');
+-- снимка, добавена към жива обява
+select t.act_as(t.u(25)); select t.flat('Галата', 'Тих.', 450) as s5 \gset
+select public.publish_listing(:'s5'); insert into public.listing_photos (listing_id, path, pos, dhash) values (:'s5', t.u(25) || '/chuzhda.webp', 3, 1234567890123456788); select t.root();
+select t.ok((select status = 'active' and flags = array['photo_twin'] from public.listings where id = :'s5') and exists (select 1 from t.mail('doubt') where listing_id = :'s5'), 'и добавената по-късно само се отбелязва');
+-- много жилища: едно писмо за човека, а не за всяка обява
+select t.act_as(t.u(26)); select public.publish_listing(t.flat('Младост', null, 480, 'Дъбова ' || i || ' ап. 3')) from generate_series(1, 6) i;
+select t.root(); select t.ok((select count(*) from public.listings where owner_id = t.u(26) and status = 'active') = 6 and (select count(*) from t.mail('doubt') n join public.listings l on l.id = n.listing_id where l.owner_id = t.u(26)) = 1, 'шест жилища светят, а писмото е едно');
+-- сигнал и глас
+select t.act_as(:ivan); select public.report_listing(:'s2', 'rented'); select t.root(); select t.ok((select count(*) from t.mail('report')) = 0, '„вече е отдадена“ не е злоупотреба');
+select t.act_as(:maria); select public.report_listing(:'s1', 'broker', 'Вдигна ми агенция.'); select t.root(); select t.ok((select body from t.mail('report')) = 'broker: Вдигна ми агенция.', 'първият сигнал за брокер стига веднага');
+insert into public.cards (user_id, work, people) values (t.u(27), 'Учител', 1) on conflict do nothing; insert into public.rings (listing_id, tenant_id, owner_id, status, answered_at) values (:'s2', t.u(27), t.u(22), 'open', now()) returning id as sr \gset
+select t.act_as(t.u(27)); select public.vote(:'sr', 'broker'); select t.root(); select t.ok(exists (select 1 from t.mail('doubt') where listing_id = :'s2' and body = 'met_broker'), 'наемател каже ли „брокер“, домоуправителят знае още същата минута');
+select t.act_as(t.u(22)); select public.vote(:'sr', 'broker'); select t.root(); select t.ok((select body = t.u(27) || ';Човек 27;rang_broker' from t.mail('doubt_man')), 'и когато собственик каже, че му звъни брокер');
+-- програмата спре ли нещо, пише се само това
+insert into public.reports (listing_id, reporter_id, reason) values (:'s1', t.u(28), 'broker'), (:'s1', t.u(10), 'broker'); select private.patrol();
+select t.ok((select review = 'blocked' from public.listings where id = :'s1') and exists (select 1 from t.mail('auto_stop') where listing_id = :'s1') and not exists (select 1 from public.notices where user_id = :shef and listing_id = :'s1' and kind in ('doubt', 'report')), 'трима: спряна е и писмото е едно, че е спряна');
+-- решението от самото писмо
+select private.desk_token(:shef, :'s4') as k4 \gset
+select private.desk_token(:shef, :'s1') as k1 \gset
+select t.act_as(null); select public.by_letter(:'k4') as v \gset
+select t.ok(:'v'::jsonb @> '{"district":"Виница","status":"active","review":"ok","homes":1}' and :'v'::jsonb -> 'why' @> '[{"what":"doubt","note":"photo_twin"}]' and jsonb_array_length(:'v'::jsonb -> 'photos') = 4, 'ключът от писмото показва обявата и защо, без вход');
+select t.ok(public.by_letter(:'k4', 'stop', 'Снимките са чужди.') @> '{"review":"blocked","review_note":"Снимките са чужди."}', 'с едно натискане я спира'); select t.ok((select count(*) from public.listings where id = :'s4') = 0, 'и никой вече не я вижда');
+select t.root(); select t.ok(exists (select 1 from public.notices where kind = 'review_no' and user_id = t.u(24) and body = 'Снимките са чужди.') and exists (select 1 from private.log where what = 'stopped' and not auto and by_id = :shef and listing_id = :'s4'), 'собственикът научава причината, а в дневника пише кой е решил');
+select t.act_as(null); select t.ok(public.by_letter(:'k4', 'ok') @> '{"status":"active","review":"ok"}', 'и я връща'); select t.ok((select flags = '{}' from public.listings where id = :'s4'), 'наред ли е, предупреждението пада'); select t.root(); select private.patrol(); select t.ok((select flags = '{}' from public.listings where id = :'s4'), 'и не се връща');
+select t.act_as(null); select t.ok(public.by_letter(:'k1', 'ok') @> '{"status":"active","review":"ok"}', 'връща и каквото е спряла програмата');
+select t.act_as(:shef); select t.ok(public.admin_case(:'s4') @> '{"district":"Виница"}', 'същото се вижда и от пулта'); select t.act_as(t.u(9)); select t.throws(format('select public.admin_case(%L)', :'s4'), 'not_admin', 'но не от всеки'); select t.act_as(null);
+select t.throws(format('select public.by_letter(%L)', overlay(:'k4' placing 'ffff' from 90)), 'old_link', 'подправен ключ не минава'); select t.throws('select public.by_letter(''x'')', 'old_link', 'и измислен');
+select t.throws(format('select public.by_letter(%L, ''stop'')', split_part(:'k4', '.', 1) || '.' || :'s2' || '.' || split_part(:'k4', '.', 3) || '.' || split_part(:'k4', '.', 4)), 'old_link', 'ключът е само за своята обява');
+select t.root(); select private.desk_sign(:shef || '.' || :'s4' || '.' || to_char(now() - interval '1 day', 'YYYYMMDD')) as old \gset
+select private.desk_token(t.u(9), :'s4') as chuzhd \gset
+select t.act_as(null); select t.throws(format('select public.by_letter(%L)', :'old'), 'old_link', 'след трийсет дни не важи'); select t.throws(format('select public.by_letter(%L, ''stop'')', :'chuzhd'), 'old_link', 'и важи само за домоуправител');
+select t.ok(auth.uid() is null, 'след решението никой не остава домоуправител');
+-- писмата за пулта: с ключ, без копче за отписване
+select t.root(); update public.notices set created_at = now() - interval '1 minute' where user_id = :shef; delete from public.notices where user_id <> :shef; insert into public.quiet (user_id, what) values (:shef, 'all') on conflict do nothing;
+select public.mail_batch((select key from private.mail_key)) as b \gset
+select t.ok((select bool_and(x ->> 'stop' is null) and bool_or(x ->> 'kind' = 'doubt' and x ->> 'key' like t.u(4) || '%' and x ->> 'who' = 'Човек 24' and x ->> 'note' is not null) and bool_or(x ->> 'kind' = 'auto_stop') and bool_or(x ->> 'kind' = 'doubt_man') from jsonb_array_elements(:'b'::jsonb) x), 'писмата носят ключ, името и текста и идват, дори да си спрял вестите');
+update private.rules set alert = false; delete from public.notices; select t.act_as(t.u(30)); select public.publish_listing(t.flat('Аспарухово', 'Агенция Мечта предлага.', 470)); select t.root(); select t.ok(not exists (select 1 from public.notices where user_id = :shef) and exists (select 1 from private.log where what = 'doubt' and user_id = t.u(30)), 'изключи ли ги, идват само в дневника');
 
 select t.root(); select private.tidy(); select private.sweep(); select count(*) || ' проверки минаха' from t.log;
 rollback;

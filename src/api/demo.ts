@@ -81,7 +81,7 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
   const chances = new Set<string>()
   const sworn = new Map<string, string[]>()
   let locked = false
-  const rules: Rules = { auto: true, open_publish: true, open_ring: true, max_live: 3, max_year: 5, top_live: 10, top_year: 15, stop_reports: 3, stop_votes: 2, cheap: 0.4, mail: 'week', per_day: 60, blocklist: [{ kind: 'phone', value: '0899 000 111', note: 'Топ Имоти', created_at: iso(60 * 24 * 4) }] }
+  const rules: Rules = { auto: true, ask: false, alert: true, open_publish: true, open_ring: true, max_live: 3, max_year: 5, top_live: 30, top_year: 60, stop_reports: 3, stop_votes: 2, cheap: 0.4, mail: 'week', per_day: 60, blocklist: [{ kind: 'phone', value: '0899 000 111', note: 'Топ Имоти', created_at: iso(60 * 24 * 4) }] }
   const logs: Omit<LogRow, 'user' | 'home' | 'by'>[] = []
   const write = (what: string, user_id: string | null, listing_id: string | null, note: string | null, auto = true, minAgo = 0) => { logs.unshift({ id: ++seq, at: iso(minAgo), auto, what, user_id, listing_id, note, undone_at: null }) }
   const letters: Letter[] = [{ id: 'p0', topic: 'question', name: 'Деница', email: 'denitsa@primer.bg', body: 'Здравейте! Мога ли да пусна стая, ако и аз съм под наем в апартамента?', page: '/faq', created_at: new Date(Date.now() - 5 * 3600e3).toISOString() }]
@@ -131,7 +131,8 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
   write('banned', 'ex-o0016', null, '2 души, с които имаш разговор в сайта, казаха, че работиш като посредник. Тук се срещат само собственици и наематели.', true, 60 * 24 * 3); logs[0]!.undone_at = iso(60 * 24 * 2); write('second_chance', 'ex-o0016', null, null, true, 60 * 24 * 2)
   write('stopped', rumen.id, 'd-lov003', '3 различни хора сигнализираха. Най-честата причина: обявата е от посредник.', true, 60 * 26)
   write('ring_refused', 'd-zlati', 'ex-0010', 'Имам сериозен клиент за вашия имот', true, 60 * 7)
-  write('sworn', 'ex-o0011', 'ex-0011', 'broker_words: агенция', true, 60 * 5)
+  by('ex-0011').about = `Агенция Мечта предлага: ${(by('ex-0011').about ?? '').replace(/^./, (c) => c.toLowerCase())}`
+  write('doubt', 'ex-o0011', 'ex-0011', 'broker_words: агенция', true, 60 * 5); notify(boss.id, 'doubt', 'ex-0011', null, 'broker_words: агенция', 60 * 5)
   write('refused', zlati.id, 'd-lov001', 'fee_words: комисион 50%', true, 95)
   write('refused', ivo.id, 'd-lov002', 'scam_words: преведи капаро', true, 40)
   logs.sort((a, b) => b.at.localeCompare(a.at))
@@ -264,8 +265,11 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
       if (listings.filter((x) => x.owner_id === l.owner_id && x.status === 'active' && x.id !== id).length >= rules.max_live) why.many_flats = ''
       const flags = Object.keys(why).filter((x) => !(sworn.get(id) ?? []).includes(x)); const bad = flags.filter((x) => FIX[x]); const ask = flags.filter((x) => ASK[x])
       if (rules.auto && bad.length) { l.flags = bad; if (l.status === 'active') l.status = 'paused'; write('refused', l.owner_id, l.id, note(bad)); return { review: 'fix', flags: bad, why, cleaned, code: l.code } }
-      if (rules.auto && ask.length && !mine) { if (l.status !== 'active') l.flags = ask; return { review: 'ask', flags: ask, why, cleaned, code: l.code } }
-      if (ask.length && mine) { sworn.set(id, ask); write('sworn', l.owner_id, l.id, note(ask)); for (const x of ask) flags.splice(flags.indexOf(x), 1) }
+      if (rules.auto && rules.ask && ask.length && !mine) { if (l.status !== 'active') l.flags = ask; return { review: 'ask', flags: ask, why, cleaned, code: l.code } }
+      if (ask.length && mine) { sworn.set(id, ask); write('sworn', l.owner_id, l.id, note(ask)) }
+      if (rules.auto) for (const x of ask) flags.splice(flags.indexOf(x), 1)
+      const before = logs.find((g) => g.listing_id === id && g.what === 'refused' && /(fee|scam)_words/.test(g.note ?? '')); const doubts = [note(ask), note(flags), before && `before: ${/_words: ([^,]+)/.exec(before.note ?? '')?.[1] ?? ''}`].filter(Boolean).join(', ')
+      if (rules.auto && doubts && !logs.some((g) => g.listing_id === id && g.what === 'doubt' && g.note === doubts)) { write('doubt', l.owner_id, l.id, doubts); if (rules.alert) notify(boss.id, 'doubt', l.id, null, doubts) }
       l.status = 'active'; l.review = flags.length && !rules.auto ? 'hold' : 'ok'; l.flags = flags; l.confirmed_at = iso(); l.published_at ??= iso()
       return { review: l.review as 'ok' | 'hold', flags, why, cleaned, code: l.code }
     },
@@ -372,7 +376,15 @@ export function createDemo(): Api & { role(): Role; setRole(r: Role): void; bare
       write('person', id, null, Object.entries(s).map(([k, v]) => `${k}: ${v ?? 'по правилото'}`).join(', '), false)
     },
     async dropPerson(id) { need(); if (admins.has(id)) throw new ApiError('is_admin'); write('person_deleted', null, null, people.get(id)?.name ?? null, false); for (let i = listings.length - 1; i >= 0; i--) if (listings[i]!.owner_id === id) listings.splice(i, 1); for (let i = rings.length - 1; i >= 0; i--) if (rings[i]!.tenant_id === id || rings[i]!.owner_id === id) rings.splice(i, 1); people.delete(id) },
-    async log(what, before) { need(); await wait(80); return logs.filter((g) => (!before || g.id < before) && (what === 'all' || (what === 'auto' ? g.auto : what === 'mine' ? !g.auto : what === 'stops' ? ['stopped', 'paused', 'banned'].includes(g.what) : what === 'asked' ? g.what === 'sworn' : ['refused', 'ring_refused'].includes(g.what)))).slice(0, 40).map(row) },
+    async log(what, before) { need(); await wait(80); return logs.filter((g) => (!before || g.id < before) && (what === 'all' || (what === 'auto' ? g.auto : what === 'mine' ? !g.auto : what === 'stops' ? ['stopped', 'paused', 'banned'].includes(g.what) : what === 'asked' ? g.what === 'sworn' || g.what === 'doubt' : ['refused', 'ring_refused'].includes(g.what)))).slice(0, 40).map(row) },
+    async decide(k, what = 'look', reason) {
+      need(); await wait(150); const l = by(k)
+      if (what === 'stop') { l.review = 'blocked'; l.review_note = reason ?? null; write('stopped', l.owner_id, l.id, reason ?? null, false); notify(l.owner_id, 'review_no', l.id, null, reason ?? null) }
+      if (what === 'ok') { const was = l.review; l.review = 'ok'; l.status = 'active'; l.flags = []; l.review_note = null; write('let', l.owner_id, l.id, null, false); if (was === 'blocked') notify(l.owner_id, 'review_ok', l.id, null) }
+      if (what !== 'look') emit('notices')
+      return clone({ ...l, review_note: l.review_note ?? null, owner: { id: l.owner_id, name: l.owner.name, created_at: l.owner.created_at, met_owner: l.owner.met_owner ?? 0, banned: false }, homes: listings.filter((x) => x.owner_id === l.owner_id && x.published_at).length,
+        why: logs.filter((g) => g.listing_id === l.id && g.auto && ['doubt', 'stopped', 'paused'].includes(g.what)).slice(0, 6), reports: reports.filter((r) => r.listing_id === l.id) })
+    },
     async undo(id) { need(); await wait(); const g = logs.find((x) => x.id === id); if (!g || g.undone_at) throw new ApiError('not_found'); if (g.what === 'banned') setBan(g.user_id!, false); else wake(by(g.listing_id!)); g.undone_at = iso(); write(g.what === 'banned' ? 'unbanned' : 'status', g.user_id, g.listing_id, g.what === 'banned' ? null : 'active', false) },
     async rules() { need(); return clone(rules) },
     async saveRules(s) { need(); await wait(); Object.assign(rules, s); write('rules', boss.id, null, Object.entries(s).map(([k, v]) => `${k}: ${v}`).join(', '), false) },

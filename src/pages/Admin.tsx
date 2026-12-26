@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { siteInfo } from '../api/source'
 import { Board } from '../desk/Board'
+import { Case } from '../desk/Case'
 import { Homes } from '../desk/Homes'
 import { Letters } from '../desk/Letters'
 import { LockGate } from '../desk/Lock'
@@ -24,10 +25,15 @@ export function Admin() {
   const [tick, setTick] = useState(0)
   const o = useLoad(async () => (on ? await api.overview() : null), [on, tick])
   const site = useLoad(() => siteInfo(), [])
+  // копчето от писмото отваря само тази обява и работи и без вход
+  const key = params.get('klyuch')
+  if (key) return <Case k={key} letter />
   if (!ready) return <div className="wrap band"><Loading /></div>
   if (!on) return <Missing />
   // домоуправител, на когото базата отказва: включил е втори ключ и още не го е показал
   if (o.error instanceof ApiError && o.error.code === 'not_admin') return <LockGate onOpen={() => setTick((x) => x + 1)} />
+  const one = params.get('reshi')
+  if (one) return <Case k={one} />
   const t = params.get('t') ?? ''
   const who = params.get('chovek')
   const again = () => setTick((x) => x + 1)

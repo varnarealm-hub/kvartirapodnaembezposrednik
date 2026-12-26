@@ -124,6 +124,11 @@ export type LogRow = {
   id: number; at: string; auto: boolean; by: string | null; what: string; user_id: string | null; user: string | null; listing_id: string | null; note: string | null; undone_at: string | null
   home: Pick<Listing, 'code' | 'kind' | 'city' | 'district' | 'price' | 'status' | 'review'> | null
 }
+/** Съмнителна обява, както я вижда домоуправителят: от писмото или от пулта */
+export type Case = Pick<Listing, 'id' | 'code' | 'kind' | 'city' | 'district' | 'price' | 'area' | 'title' | 'about' | 'status' | 'review'> & {
+  gone?: boolean; review_note: string | null; owner: { id: string; name: string; created_at: string; met_owner: number; banned: boolean }; homes: number; photos: Photo[]
+  why: Pick<LogRow, 'what' | 'note' | 'at'>[]; reports: { reason: Reason; note: string | null }[]
+}
 export type LogWhat = 'all' | 'auto' | 'mine' | 'stops' | 'asked' | 'refused'
 export type Human = {
   id: string; name: string; patch: Patch; email: string; confirmed: boolean; phone: string | null; work: string | null; created_at: string; seen_at: string | null
@@ -137,7 +142,10 @@ export type HumanWhat = 'all' | 'owners' | 'tenants' | 'brokers' | 'banned' | 'a
 export type HumanSet = Partial<{ name: string; checked: boolean; admin: boolean; max_live: number | null; max_year: number | null }>
 export type HomeWhat = 'all' | 'live' | 'paused' | 'blocked' | 'hold' | 'rented' | 'draft'
 export type Rules = {
-  auto: boolean; open_publish: boolean; open_ring: boolean; max_live: number; max_year: number; top_live: number; top_year: number; stop_reports: number; stop_votes: number; cheap: number; mail: 'now' | 'week' | 'never'; per_day: number
+  auto: boolean
+  /** При съмнение: ask първо пита собственика, alert пише на домоуправителя */
+  ask: boolean; alert: boolean
+  open_publish: boolean; open_ring: boolean; max_live: number; max_year: number; top_live: number; top_year: number; stop_reports: number; stop_votes: number; cheap: number; mail: 'now' | 'week' | 'never'; per_day: number
   blocklist: { kind: 'phone' | 'word'; value: string; note: string | null; created_at: string }[]
 }
 export type PriceCheck = { basis: 'listings' | 'city'; low: number; mid: number; high: number; n?: number; source?: string; as_of?: string; eur_m2?: number } | null
@@ -254,6 +262,8 @@ export interface Api {
   setPerson(id: string, s: HumanSet): Promise<void>
   dropPerson(id: string): Promise<void>
   log(what: LogWhat, before?: number): Promise<LogRow[]>
+  /** k е ключът от писмото или номерът на обявата, ако домоуправителят е влязъл */
+  decide(k: string, what?: 'look' | 'stop' | 'ok', reason?: string): Promise<Case>
   undo(id: number): Promise<void>
   rules(): Promise<Rules>
   saveRules(s: Partial<Omit<Rules, 'blocklist'>>): Promise<void>
