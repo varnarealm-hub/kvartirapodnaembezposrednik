@@ -1,20 +1,21 @@
 name: Сайт
 
 # При всяка промяна проверява кода. Ако има клон gh-pages, значи собственикът е пуснал сайта навън:
-# тогава го обновява след всяка промяна и на всеки час, за да имат новите обяви свои страници в Google.
+# тогава го обновява след всяка промяна и по разписание, за да имат новите обяви свои страници в Google.
 # За собствен домейн: Settings → Secrets and variables → Actions → Variables → SITE_URL = https://домейнът
 on:
   push:
     branches: [main]
+  # GitHub изпуска повечето разписания: на всеки час излизаше веднъж на 4 до 7 часа. Затова е по-често.
   schedule:
-    - cron: '23 * * * *'
+    - cron: '8,23,38,53 * * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: site
+  group: site-${{ github.event_name }}
   cancel-in-progress: true
 
 jobs:
@@ -52,7 +53,8 @@ jobs:
           minuti=$(( ($(date +%s) - predi) / 60 )); echo "Последната обиколка е от преди $minuti минути."
           if [ "$minuti" -gt 150 ]; then gh workflow run portier.yml --repo "$GITHUB_REPOSITORY" --ref main; fi
 
-  # Казва на Bing и на Google кои обяви и страници са нови. Помни какво е казано, затова праща само разликата.
+  # Казва на Bing и на Google кои страници са нови, сменени или махнати. Помни какво е казано, затова праща само разликата.
+  # Новата обява не чака тук: тя се казва веднага от функцията karta.
   novini:
     name: Новини за търсачките
     if: github.event_name != 'push'

@@ -36,6 +36,8 @@ export function createLive(url: string, key: string): Api {
   let energy = false
   const fix = (l: Listing): Listing => (energy ||= 'energy_class' in l, { ...l, photos: [...(l.photos ?? [])].sort((a, b) => a.pos - b.pos).map((p) => ({ ...p, url: p.path ? photoUrl(p.path) : undefined })) as Photo[] })
   const rpc = async <T = null,>(fn: string, args: Record<string, unknown> = {}) => { const { data, error } = await sb.rpc(fn, args); if (error) fail(error); return data as T }
+  /** Може да е светнала обява: картата поглежда в базата и веднага казва на Google и Bing. Не чакаме отговор, а не стане ли, казва го „Сайт“ в GitHub. */
+  const nova = <T,>(p: Promise<T>) => p.then((r) => { void fetch(`${url}/functions/v1/karta/nova`, { method: 'POST', mode: 'no-cors', keepalive: true }).catch(() => {}); return r })
 
   /** Снимките и документите не са в базата и не изчезват сами с профила */
   const sweepFiles = async (id: string) => {
@@ -141,7 +143,7 @@ export function createLive(url: string, key: string): Api {
     },
     async removePhoto(p) { await ok(sb.from('listing_photos').delete().eq('id', p.id).select('id')); if (p.path) await sb.storage.from('photos').remove([p.path]) },
     async sortPhotos(ids) { await Promise.all(ids.map((id, pos) => ok(sb.from('listing_photos').update({ pos }).eq('id', id).select('id')))) },
-    publish: (p_id, mine) => rpc('publish_listing', mine ? { p_id, p_mine: true } : { p_id }),
+    publish: (p_id, mine) => nova(rpc('publish_listing', mine ? { p_id, p_mine: true } : { p_id })),
     setStatus: (p_id, p_status) => rpc('set_listing_status', { p_id, p_status }),
     confirm: (p_id) => rpc('confirm_listing', { p_id }),
     async remove(id) {
@@ -205,7 +207,7 @@ export function createLive(url: string, key: string): Api {
 
     async myBan() { const { data } = await sb.rpc('my_ban'); return (data ?? null) as Ban | null },
     async canRetry(p_listing) { const { data } = await sb.rpc('can_retry', { p_listing }); return data === true },
-    secondChance: (p_listing) => rpc('second_chance', p_listing ? { p_listing } : {}),
+    secondChance: (p_listing) => nova(rpc('second_chance', p_listing ? { p_listing } : {})),
 
     overview: () => rpc('admin_overview'),
     async holds() { return ((await ok(ask(() => sb.from('listings').select(listing()).eq('review', 'hold').eq('status', 'active').order('updated_at')))) as unknown as Listing[]).map(fix) },
@@ -219,7 +221,7 @@ export function createLive(url: string, key: string): Api {
       const rows = (await ok(ask(() => sb.from('proofs').select(`id,owner_id,listing_id,path,created_at,owner:profiles!proofs_owner_id_fkey(name),listing:listings!proofs_listing_id_fkey(${listing()})`).eq('status', 'new').order('created_at')))) as unknown as (Omit<Proof, 'owner' | 'url'> & { path: string | null; owner: { name: string } | null })[]
       return Promise.all(rows.map(async (p) => ({ ...p, listing: p.listing ? fix(p.listing) : null, owner: p.owner?.name ?? 'Съсед', url: p.path ? (await sb.storage.from('proofs').createSignedUrl(p.path, 600)).data?.signedUrl ?? null : null })))
     },
-    review: (p_listing, p_review, p_reason) => rpc('admin_review', { p_listing, p_review, ...(p_reason && { p_reason }) }),
+    review: (p_listing, p_review, p_reason) => nova(rpc('admin_review', { p_listing, p_review, ...(p_reason && { p_reason }) })),
     async decideProof(p_proof, p_ok, p_note) { const path = await rpc<string | null>('admin_decide_proof', { p_proof, p_ok, p_note: p_note ?? null }); if (path) await sb.storage.from('proofs').remove([path]) },
     ban: (p_user, p_on, p_reason) => rpc('admin_ban', { p_user, p_on, ...(p_reason && { p_reason }) }),
     closeReport: (p_report) => rpc('admin_close_report', { p_report }),
@@ -239,7 +241,7 @@ export function createLive(url: string, key: string): Api {
       if (error) fail(error)
       return { total: count ?? 0, rows: ((data ?? []) as unknown as Listing[]).map(fix) }
     },
-    setHome: (p_listing, p_status) => rpc('admin_status', { p_listing, p_status }),
+    setHome: (p_listing, p_status) => nova(rpc('admin_status', { p_listing, p_status })),
     async dropHome(p_listing, p_reason) {
       const ph = (await ok(sb.from('listing_photos').select('path').eq('listing_id', p_listing))) as { path: string }[]
       await rpc('admin_delete_listing', { p_listing, p_reason })

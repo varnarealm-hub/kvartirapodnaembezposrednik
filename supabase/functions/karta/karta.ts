@@ -36,7 +36,7 @@ export const plain = (rows: Row[]) => pages(rows).map((p) => p.loc + '\n').join(
 
 /**
  * Новите обяви като лента (Atom), първо най-новата. Google приема лента вместо карта, а редът „hub“ му казва кой ще го извести,
- * щом в нея се появи нещо (WebSub). Известява scripts/kazhi.mjs.
+ * щом в нея се появи нещо (WebSub). Известява същата функция, щом светне обява, а после и scripts/kazhi.mjs.
  */
 export const HUB = 'https://pubsubhubbub.appspot.com/'
 const NAME: Record<string, string> = { room: 'Стая', studio: 'Едностаен', two: 'Двустаен', three: 'Тристаен', four: 'Четиристаен', maison: 'Мезонет', house: 'Къща' }
@@ -56,4 +56,17 @@ export function atom(rows: Row[], self: string) {
     }),
     '</feed>', '',
   ].join('\n')
+}
+
+/** Ключът за IndexNow. Не е тайна: стои и на сайта като /<ключ>.txt и доказва само, че питаме от името на сайта. */
+export const KEY = 'dfcc4d7c3bb288195223373e313dd42e'
+/** Колко време след като светне, една обява е новина. После я казва „Сайт“ в GitHub. */
+export const NEWS = 15 * 60000
+
+/** Какво да кажем на търсачките: новите обяви, които не сме казвали, и страниците, на които вече се виждат. */
+export function news(rows: Row[], told: Map<string, number>, now: number): string[] {
+  for (const [code, at] of told) if (now - at > NEWS) told.delete(code)
+  const hot = rows.filter((r) => now - Date.parse(r.confirmed_at) < NEWS && !told.has(r.code))
+  for (const r of hot) told.set(r.code, now)
+  return hot.length ? [...new Set([...hot.map(listingUrl), ...hot.map((r) => cityUrl(r.city)), `${SITE}/kvartiri-bez-posrednik`])] : []
 }

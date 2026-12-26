@@ -1,8 +1,9 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CITIES } from '../../../src/data/cities'
 import { KIND_KEYS } from '../../../src/data/dict'
 import { cityPath, listingUrl as siteUrl } from '../../../src/lib/slug'
-import { HUB, SITE, atom, cityUrl, listingUrl, plain, xml, type Row } from './karta'
+import { HUB, KEY, SITE, atom, cityUrl, listingUrl, news, plain, xml, type Row } from './karta'
 
 const row = (x: Partial<Row>): Row => ({ code: 'PRA2DB', kind: 'two', city: 'Варна', district: 'Чайка', confirmed_at: '2026-12-26T10:00:00+00:00', photos: [], ...x })
 
@@ -44,4 +45,14 @@ describe('картата на живите обяви', () => {
     expect(s).not.toMatch(/<b>|undefined|Invalid/); expect(closes(s.replace(/<[^>]+\/>/g, ''))).toBe(true)
     expect(atom([], self)).toContain('<updated>'); expect(closes(atom([], self).replace(/<[^>]+\/>/g, ''))).toBe(true)
   })
+  it('щом светне обява, казва нея, града и списъка, и то веднъж', () => {
+    const now = Date.parse('2026-12-26T10:05:00Z'), told = new Map<string, number>()
+    const rows = [row({}), row({ code: 'OLD111', confirmed_at: '2026-12-26T09:00:00+00:00' })]
+    expect(news(rows, told, now)).toEqual(['/obyava/dvustaen-chayka-varna-pra2db', '/kvartiri-bez-posrednik/varna', '/kvartiri-bez-posrednik'].map((p) => SITE + p))
+    expect(news(rows, told, now + 60000)).toEqual([])
+    expect(news([...rows, row({ code: 'NEW222', city: 'София', district: 'Лозенец', confirmed_at: '2026-12-26T10:06:00+00:00' })], told, now + 60000)[0]).toBe(`${SITE}/obyava/dvustaen-lozenets-sofia-new222`)
+    expect(news([], told, now)).toEqual([])
+    news([], told, now + 3600000); expect(told.size).toBe(0)
+  })
+  it('ключът за IndexNow е същият, който стои на сайта', () => { expect(readFileSync(new URL(`../../../public/${KEY}.txt`, import.meta.url), 'utf8').trim()).toBe(KEY) })
 })

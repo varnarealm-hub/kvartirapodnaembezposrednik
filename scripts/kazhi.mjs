@@ -1,5 +1,6 @@
 /**
- * Казва на търсачките какво е ново, без да чакат следващата си обиколка. Пуска го „Сайт“ (site.yml) всеки час.
+ * Казва на търсачките какво е ново, без да чакат следващата си обиколка. Пуска го „Сайт“ (site.yml) по разписание.
+ * Щом светне обява, я казва веднага функцията karta. Тук минават новите и сменените страници, махнатите обяви и каквото тя е пропуснала.
  *   Bing, Yandex, Seznam и другите от indexnow.org: кои страници и обяви са нови, сменени или махнати.
  *   Google: щом се появи или изчезне обява или статия, известяваме неговия разносвач за лентите (WebSub). Той взима лентата веднага,
  *   а кога да покаже страницата, решава Google.
@@ -34,7 +35,7 @@ if (!news.length) console.log('Bing: няма нищо ново за казва�
 else {
   const r = await send(TO, JSON.stringify({ host: new URL(SITE).host, key: KEY, keyLocation: `${SITE}/${KEY}.txt`, urlList: news }), 'application/json; charset=utf-8')
   if (r.ok) was.pages = now
-  console.log(r.ok ? `Bing: казах за ${news.length} адреса.` : `Bing: не приеха (${r.status}). Пробвам пак след час.`)
+  console.log(r.ok ? `Bing: казах за ${news.length} адреса.` : `Bing: не приеха (${r.status}). Пробвам пак следващия път.`)
 }
 
 /* ───── Google: по една лента за обявите и за статиите ───── */
@@ -45,6 +46,6 @@ for (const [name, [feed, part]] of Object.entries(FEEDS)) {
   if ((was.feeds[name] ?? '') === mark) { console.log(`Google, ${name}: няма нищо ново.`); continue }
   const r = await send(HUB, new URLSearchParams({ 'hub.mode': 'publish', 'hub.url': feed }), 'application/x-www-form-urlencoded')
   if (r.ok) was.feeds[name] = mark
-  console.log(r.ok ? `Google, ${name}: известих, че има нещо ново.` : `Google, ${name}: не приеха (${r.status}). Пробвам пак след час.`)
+  console.log(r.ok ? `Google, ${name}: известих, че има нещо ново.` : `Google, ${name}: не приеха (${r.status}). Пробвам пак следващия път.`)
 }
 await writeFile(PAMET, JSON.stringify(was))
