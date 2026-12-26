@@ -1,6 +1,6 @@
 // Адресите на живите обяви, написани точно както ги пише сайтът (src/lib/slug.ts). Пази ги karta.test.ts.
 export const SITE = 'https://kvartiribezposrednik.com'
-export type Row = { code: string; kind: string; city: string; district: string; confirmed_at: string; photos: { path: string; pos: number }[] | null }
+export type Row = { code: string; kind: string; city: string; district: string; confirmed_at: string; photos: { path: string; pos: number }[] | null; price?: number; area?: number; published_at?: string | null }
 
 const MAP: Record<string, string> = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ж: 'zh', з: 'z', и: 'i', й: 'y', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o', п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ch', ш: 'sh', щ: 'sht', ъ: 'a', ь: 'y', ю: 'yu', я: 'ya' }
 export const slug = (s: string) => s.toLowerCase().replace(/ия(?![а-я])/g, 'ia').replace(/[а-я]/g, (c) => MAP[c] ?? '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
@@ -33,3 +33,27 @@ export const xml = (rows: Row[], store: string) => [
 
 /** Същите адреси, по един на ред. Supabase праща всеки XML като обикновен текст, а за обикновен текст Google иска точно това. */
 export const plain = (rows: Row[]) => pages(rows).map((p) => p.loc + '\n').join('')
+
+/**
+ * Новите обяви като лента (Atom), първо най-новата. Google приема лента вместо карта, а редът „hub“ му казва кой ще го извести,
+ * щом в нея се появи нещо (WebSub). Известява scripts/kazhi.mjs.
+ */
+export const HUB = 'https://pubsubhubbub.appspot.com/'
+const NAME: Record<string, string> = { room: 'Стая', studio: 'Едностаен', two: 'Двустаен', three: 'Тристаен', four: 'Четиристаен', maison: 'Мезонет', house: 'Къща' }
+const when = (iso: string) => new Date(iso).toISOString().replace(/\.\d+Z$/, 'Z')
+export function atom(rows: Row[], self: string) {
+  const list = [...rows].sort((a, b) => (b.published_at ?? b.confirmed_at).localeCompare(a.published_at ?? a.confirmed_at)).slice(0, 100)
+  const last = rows.map((r) => r.confirmed_at).sort().pop()
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="bg">',
+    `<id>${SITE}/kvartiri-bez-posrednik</id>`, '<title>Нови квартири без посредник, Вход Б</title>', `<updated>${last ? when(last) : '2026-12-26T00:00:00Z'}</updated>`,
+    '<author><name>Вход Б</name></author>',
+    `<link rel="self" type="application/atom+xml" href="${esc(self)}"/>`, `<link rel="hub" href="${HUB}"/>`, `<link rel="alternate" type="text/html" href="${SITE}/kvartiri-bez-posrednik"/>`,
+    ...list.map((r) => {
+      const name = `${NAME[r.kind] ?? 'Квартира'} в ${r.district}, ${r.city}`, url = listingUrl(r)
+      return `<entry><id>${esc(url)}</id><title>${esc(name + (r.price ? `, ${r.price} € на месец` : ''))}</title><link rel="alternate" type="text/html" href="${esc(url)}"/><published>${when(r.published_at ?? r.confirmed_at)}</published><updated>${when(r.confirmed_at)}</updated><summary>${esc(`${name}${r.area ? `, ${r.area} м²` : ''}. Направо от собственика, без комисион.`)}</summary></entry>`
+    }),
+    '</feed>', '',
+  ].join('\n')
+}

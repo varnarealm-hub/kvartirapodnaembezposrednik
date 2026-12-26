@@ -52,6 +52,25 @@ jobs:
           minuti=$(( ($(date +%s) - predi) / 60 )); echo "Последната обиколка е от преди $minuti минути."
           if [ "$minuti" -gt 150 ]; then gh workflow run portier.yml --repo "$GITHUB_REPOSITORY" --ref main; fi
 
+  # Казва на Bing и на Google кои обяви и страници са нови. Помни какво е казано, затова праща само разликата.
+  novini:
+    name: Новини за търсачките
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/kazano.json
+          key: kazano-${{ github.run_id }}
+          restore-keys: kazano-
+      - run: node scripts/kazhi.mjs
+        env:
+          PAMET: ${{ runner.temp }}/kazano.json
+
   navan:
     name: Навън
     runs-on: ubuntu-latest

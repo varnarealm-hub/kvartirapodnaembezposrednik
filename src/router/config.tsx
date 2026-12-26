@@ -116,7 +116,7 @@ const routes: RouteObject[] = [{
     { path: '/usloviya', element: <Navigate to="/obshi-usloviya" replace /> },
     { path: '/poveritelnost', element: <Navigate to="/politika-za-poveritelnost" replace /> },
     { path: '/index.html', element: <Navigate to="/" replace /> },
-    { path: '*', element: <P h={staticHead('*')}><Missing /></P> },
+    { path: '*', element: <Missing /> },
   ],
 }]
 

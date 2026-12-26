@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { CITIES } from '../../../src/data/cities'
 import { KIND_KEYS } from '../../../src/data/dict'
 import { cityPath, listingUrl as siteUrl } from '../../../src/lib/slug'
-import { SITE, cityUrl, listingUrl, plain, xml, type Row } from './karta'
+import { HUB, SITE, atom, cityUrl, listingUrl, plain, xml, type Row } from './karta'
 
 const row = (x: Partial<Row>): Row => ({ code: 'PRA2DB', kind: 'two', city: 'Варна', district: 'Чайка', confirmed_at: '2026-12-26T10:00:00+00:00', photos: [], ...x })
 
@@ -35,5 +35,13 @@ describe('картата на живите обяви', () => {
   })
   it('без XML остават само адресите, по един на ред', () => {
     expect(plain([row({}), row({ city: 'София', district: 'Лозенец', kind: 'studio', code: 'SOF111' })])).toBe(['/kvartiri-bez-posrednik', '/kvartiri-bez-posrednik/varna', '/kvartiri-bez-posrednik/sofia', '/obyava/dvustaen-chayka-varna-pra2db', '/obyava/ednostaen-lozenets-sofia-sof111'].map((p) => SITE + p + '\n').join(''))
+  })
+  it('лентата казва кой известява, първо е най-новата обява, а странните знаци не я чупят', () => {
+    const self = 'https://x/functions/v1/karta/obyavi.atom'
+    const s = atom([row({ published_at: '2026-12-20T08:00:00+00:00', price: 550, area: 62 }), row({ code: 'NEW111', district: 'Бриз & <b>', published_at: '2026-12-26T09:30:15.123+00:00' })], self)
+    expect(s).toContain(`<link rel="hub" href="${HUB}"/>`); expect(s).toContain(`<link rel="self" type="application/atom+xml" href="${self}"/>`)
+    expect(s.indexOf('new111')).toBeLessThan(s.indexOf('pra2db')); expect(s).toContain('<title>Двустаен в Чайка, Варна, 550 € на месец</title>'); expect(s).toContain('<published>2026-12-26T09:30:15Z</published>')
+    expect(s).not.toMatch(/<b>|undefined|Invalid/); expect(closes(s.replace(/<[^>]+\/>/g, ''))).toBe(true)
+    expect(atom([], self)).toContain('<updated>'); expect(closes(atom([], self).replace(/<[^>]+\/>/g, ''))).toBe(true)
   })
 })

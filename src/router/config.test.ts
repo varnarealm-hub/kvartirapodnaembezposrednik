@@ -71,7 +71,8 @@ describe('готовите страници', () => {
     expect(pages.filter((p) => !known(p))).toEqual([])
     for (const u of [...CITIES.map((c) => queryPath({ city: c.name })), ...TIPS.map((t) => `/saveti/${t.slug}`), ...DOCS.map((d) => `/dokumenti/${d.slug}`)]) expect(pages, u).toContain(u)
     expect(new Set(pages).size).toBe(pages.length)
-    expect(readFileSync('public/robots.txt', 'utf8')).toContain(`Sitemap: ${SITE_URL}/karta.xml`)
+    const robots = readFileSync('public/robots.txt', 'utf8')
+    expect(robots).toContain(`Sitemap: ${SITE_URL}/karta.xml`); for (const as of ['txt', 'xml', 'atom']) expect(robots).toMatch(new RegExp(`^Site-map: https://[a-z]+\\.supabase\\.co/functions/v1/karta/obyavi\\.${as}$`, 'm'))
     // Readdy презаписва датите в sitemap.xml, затова адресите трябва да са същите, а на датите вярваме само в karta.xml
     expect(readFileSync('public/sitemap.xml', 'utf8')).toBe(readFileSync('public/karta.xml', 'utf8'))
   })
@@ -83,7 +84,9 @@ describe('готовите страници', () => {
       const title = /<title>([^<]+)<\/title>/.exec(s)![1]!; const text = /<meta name="description" content="([^"]+)"/.exec(s)![1]!
       expect(titles.get(title), `${p} и ${titles.get(title)}: еднакво заглавие`).toBeUndefined(); titles.set(title, p)
       expect(texts.get(text), `${p} и ${texts.get(text)}: еднакво описание`).toBeUndefined(); texts.set(text, p)
-      expect(s, p).toContain(`<link rel="canonical" href="${SITE_URL}${p}">`)
+      // началната страница е и файлът, който хостингът връща за всяка обява: пише ли в нея адрес, всяка обява ще казва, че е тя
+      if (p === '/') expect(s).not.toMatch(/rel="canonical"|property="og:url"/)
+      else expect(s, p).toContain(`<link rel="canonical" href="${SITE_URL}${p}">`)
       const img = /<meta property="og:image" content="([^"]+)"/.exec(s)![1]!.slice(SITE_URL.length)
       expect(existsSync('public' + img), `${p}: ${img}`).toBe(true)
     }

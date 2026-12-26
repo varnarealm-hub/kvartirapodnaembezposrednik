@@ -7,3 +7,4 @@ Disallow: /domoupravitel
 Sitemap: https://kvartiribezposrednik.com/karta.xml
 Site-map: https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/karta/obyavi.txt
 Site-map: https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/karta/obyavi.xml
+Site-map: https://jtfhuuovgjiilfwnpixn.supabase.co/functions/v1/karta/obyavi.atom
